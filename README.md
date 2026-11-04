@@ -2,7 +2,12 @@
 
 macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별로 스캔해 골라 지우는 개인용 Tauri 앱.
 
-## 실행
+## 설치 (일반 사용자)
+- **다운로드: [CleanMac_0.1.0_aarch64.dmg](https://github.com/shjung84/CleanMac/releases/download/v0.1.0/CleanMac_0.1.0_aarch64.dmg)** (Apple Silicon 전용, 약 2 MB)
+- 전체 릴리즈 목록: https://github.com/shjung84/CleanMac/releases
+- dmg 열고 `CleanMac.app` 을 응용 프로그램 폴더로 드래그 → 첫 실행은 우클릭 → 열기
+
+## 실행 (개발)
 - 개발: `npm install` 후 `npm run tauri dev` (Rust 툴체인 필요: `curl https://sh.rustup.rs -sSf | sh`)
 - 빌드: `npm run tauri build` → `src-tauri/target/release/bundle/macos/CleanMac.app`
 - 테스트: `npm test` (프론트), `cd src-tauri && cargo test` (백엔드)
