@@ -18,4 +18,5 @@ macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별
 
 삭제 이력: `~/Library/Application Support/com.jsh.cleanmac/history/YYYY-MM-DD.jsonl`
 
+사용 설명서: `docs/USAGE.md`
 설계서: `docs/superpowers/specs/2026-11-04-cleanmac-design.md`
