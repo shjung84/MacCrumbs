@@ -1,0 +1,89 @@
+import type { CategoryResult, Selection } from "./types";
+
+export type SelectionState = Record<string, Set<string>>;
+
+export type SelectionAction =
+  | { type: "toggleCategory"; category: CategoryResult }
+  | { type: "toggleItem"; category: CategoryResult; path: string }
+  | { type: "selectAllGradeA"; categories: CategoryResult[] }
+  | { type: "clear" }
+  | { type: "reconcile"; categories: CategoryResult[] };
+
+const allPaths = (c: CategoryResult) => new Set(c.items.map((i) => i.path));
+
+function withCategory(s: SelectionState, id: string, paths: Set<string>): SelectionState {
+  const next = { ...s };
+  if (paths.size === 0) delete next[id];
+  else next[id] = paths;
+  return next;
+}
+
+export function selectionReducer(s: SelectionState, a: SelectionAction): SelectionState {
+  switch (a.type) {
+    case "toggleCategory": {
+      const c = a.category;
+      if (c.grade === "C") return s;
+      const checked = isCategoryChecked(s, c);
+      return withCategory(s, c.id, checked === "all" ? new Set() : allPaths(c));
+    }
+    case "toggleItem": {
+      const c = a.category;
+      if (c.grade !== "B") return s;
+      const cur = new Set(s[c.id] ?? []);
+      if (cur.has(a.path)) cur.delete(a.path);
+      else cur.add(a.path);
+      return withCategory(s, c.id, cur);
+    }
+    case "selectAllGradeA": {
+      let next = s;
+      for (const c of a.categories) {
+        if (c.grade === "A" && c.items.length > 0) next = withCategory(next, c.id, allPaths(c));
+      }
+      return next;
+    }
+    case "clear":
+      return {};
+    case "reconcile": {
+      let next: SelectionState = {};
+      for (const c of a.categories) {
+        const cur = s[c.id];
+        if (!cur) continue;
+        const live = allPaths(c);
+        const kept = new Set([...cur].filter((p) => live.has(p)));
+        next = withCategory(next, c.id, kept);
+      }
+      return next;
+    }
+  }
+}
+
+export function isCategoryChecked(s: SelectionState, c: CategoryResult): "all" | "some" | "none" {
+  const cur = s[c.id];
+  if (!cur || cur.size === 0 || c.items.length === 0) return "none";
+  return cur.size >= c.items.length ? "all" : "some";
+}
+
+export function totals(s: SelectionState, categories: CategoryResult[]) {
+  let count = 0;
+  let bytes = 0;
+  let rm = 0;
+  let trash = 0;
+  for (const c of categories) {
+    const cur = s[c.id];
+    if (!cur) continue;
+    for (const i of c.items) {
+      if (!cur.has(i.path)) continue;
+      count++;
+      bytes += i.bytes;
+      if (c.method === "trash") trash += i.bytes;
+      else rm += i.bytes;
+    }
+  }
+  return { count, bytes, rm, trash };
+}
+
+export function toSelections(s: SelectionState): Selection[] {
+  return Object.entries(s)
+    .filter(([, paths]) => paths.size > 0)
+    .map(([category, paths]) => ({ category, paths: [...paths] }));
+}
