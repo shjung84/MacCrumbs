@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { api } from "./lib/api";
 import { isAllSelected, isCategoryChecked, selectionReducer, toSelections, totals } from "./lib/selection";
 import type { CleanResult, DiskUsage, ScanProgress, ScanResult } from "./lib/types";
+import { BusyOverlay, type BusyPhase } from "./components/BusyOverlay";
 import { CategoryDetail } from "./components/CategoryDetail";
 import { CategoryList, type SortKey } from "./components/CategoryList";
 import { ConfirmModal } from "./components/ConfirmModal";
@@ -26,7 +27,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("size");
   const [modal, setModal] = useState(false);
-  const [cleaning, setCleaning] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ phase: BusyPhase; done: number; total: number; bytes: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [disk, setDisk] = useState<DiskUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,22 +83,29 @@ export default function App() {
   const doClean = async () => {
     setModal(false);
     setError(null);
-    setCleaning("정리 준비 중…");
+    const total = sums.count;
+    setBusy({ phase: "preparing", done: 0, total, bytes: 0 });
     const before = await api.diskUsage();
-    const un = await api.onCleanProgress((p) => setCleaning(`정리 중 ${p.done}/${p.total}`));
+    const un = await api.onCleanProgress((p) =>
+      setBusy({ phase: "cleaning", done: p.done, total: p.total, bytes: p.bytes_freed }),
+    );
+    let result: Outcome | null = null;
     try {
+      setBusy((b) => (b && b.phase === "preparing" ? { ...b, phase: "cleaning" } : b));
       const clean = await api.clean(toSelections(selection));
-      const after = await api.diskUsage();
-      setOutcome({ clean, before, after });
       dispatch({ type: "clear" });
+      setBusy((b) => ({ phase: "rescanning", done: b?.done ?? total, total, bytes: clean.freed_bytes }));
+      const after = await api.diskUsage();
+      result = { clean, before, after };
       setDisk(after);
     } catch (e) {
       setError(String(e));
     } finally {
       un();
-      setCleaning(null);
-      runScan();
     }
+    await runScan();
+    setBusy(null);
+    if (result) setOutcome(result);
   };
 
   const toggleAutostart = async () => {
@@ -121,7 +129,7 @@ export default function App() {
       <div className="main">
         <TopBar
           scannedAt={scan?.scanned_at ?? null}
-          scanning={scanning}
+          scanning={scanning || busy !== null}
           autostart={autostart}
           onRescan={runScan}
           onToggleAutostart={toggleAutostart}
@@ -141,14 +149,13 @@ export default function App() {
         ) : (
           <div className="main-scroll">
             {error && <div className="error-banner">{error}</div>}
-            {cleaning && <div className="progress-banner">{cleaning}</div>}
             <DiskCard disk={disk} />
             <SummaryCards
               cleanableBytes={cleanable.bytes}
               categoryCount={cleanable.categoryCount}
               fileCount={cleanable.fileCount}
               selectedCount={sums.count}
-              scanning={scanning || cleaning !== null}
+              scanning={scanning || busy !== null}
               onClean={() => setModal(true)}
             />
             <div className="panels">
@@ -169,6 +176,7 @@ export default function App() {
               />
               <CategoryDetail
                 category={selectedCategory}
+                loading={scanning && !!selectedCategory && progress[selectedCategory.id] !== "done"}
                 checked={selectedCategory ? isCategoryChecked(selection, selectedCategory) : "none"}
                 selected={selectedCategory ? (selection[selectedCategory.id] ?? new Set()) : new Set()}
                 onToggleCategory={() => selectedCategory && dispatch({ type: "toggleCategory", category: selectedCategory })}
@@ -179,6 +187,7 @@ export default function App() {
             </div>
           </div>
         )}
+        {busy && <BusyOverlay phase={busy.phase} done={busy.done} total={busy.total} bytes={busy.bytes} />}
       </div>
       <ConfirmModal
         open={modal}

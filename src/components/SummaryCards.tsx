@@ -32,7 +32,7 @@ export function SummaryCards(p: SummaryCardsProps) {
           <strong>최대 {formatBytes(p.cleanableBytes)}</strong>의<br />
           공간을 확보할 수 있어요!
         </div>
-        <div className="promo-art"><Icon name="laptop" size={88} strokeWidth={1.2} /></div>
+        <div className="promo-art"><img src="/art/macbook-isolated.png" alt="" width="1767" height="890" /></div>
       </div>
     </div>
   );

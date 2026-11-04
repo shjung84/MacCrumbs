@@ -1,6 +1,5 @@
 import type { DiskUsage } from "../lib/types";
 import { formatBytes } from "../lib/format";
-import { Icon } from "./icons";
 
 export function DiskCard({ disk }: { disk: DiskUsage | null }) {
   const used = disk ? disk.total - disk.free : 0;
@@ -8,7 +7,7 @@ export function DiskCard({ disk }: { disk: DiskUsage | null }) {
   const freePct = disk && disk.total > 0 ? (disk.free / disk.total) * 100 : 0;
   return (
     <div className="card disk-card">
-      <div className="disk-icon"><Icon name="drive" size={30} /></div>
+      <div className="disk-icon"><img src="/art/disk.svg" alt="" width="72" height="72" /></div>
       <div className="disk-body">
         <div className="disk-head">
           <div>

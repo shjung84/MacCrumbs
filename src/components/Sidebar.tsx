@@ -14,7 +14,7 @@ export function Sidebar({ categories, scanning, selectedId, onHome, onSelect }: 
   return (
     <aside className="sidebar">
       <div className="brand">
-        <div className="brand-mark"><Icon name="broom" size={22} /></div>
+        <div className="brand-mark"><img src="/art/cleanmac-pink-icon.png" alt="" width="52" height="52" /></div>
         <div className="brand-name">CleanMac</div>
       </div>
       <button className={`nav-item ${selectedId === null ? "active" : ""}`} onClick={onHome}>

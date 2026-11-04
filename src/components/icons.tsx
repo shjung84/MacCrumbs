@@ -8,7 +8,7 @@ export type IconName =
 const PATHS: Record<IconName, string> = {
   trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6",
   file: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h8",
-  code: "M16 18l6-6-6-6M8 6l-6 6 6 6",
+  code: "M16 18l6-6-6-6M8 6l-6 6 6 6M14 4l-4 16",
   archive: "M12 3l9 18H3zM12 9l4 8M12 9l-4 8M8 17h8",
   globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   mail: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 7l9 6 9-6",

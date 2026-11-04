@@ -8,6 +8,7 @@ macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별
 - dmg 열고 `CleanMac.app` 을 응용 프로그램 폴더로 드래그 → 첫 실행은 우클릭 → 열기
 
 ## 실행 (개발)
+- 처음 한 번: `bash scripts/setup_signing.sh` (로컬 고정 서명. 빌드해도 전체 디스크 접근 권한 유지)
 - 개발: `npm install` 후 `npm run tauri dev` (Rust 툴체인 필요: `curl https://sh.rustup.rs -sSf | sh`)
 - 빌드: `npm run tauri build` → `src-tauri/target/release/bundle/macos/CleanMac.app`
 - 테스트: `npm test` (프론트), `cd src-tauri && cargo test` (백엔드)

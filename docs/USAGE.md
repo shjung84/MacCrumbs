@@ -145,6 +145,20 @@ dmg 하나만 옮기면 됨. Rust·Node·소스 필요 없음.
 3. 첫 실행은 우클릭 → 열기
 4. "권한 필요" 뜨면 설정 열기 → 전체 디스크 접근 권한 추가
 
+**빌드해도 권한이 안 풀리게 하기 (고정 서명)**
+서명 없이 빌드하면 빌드할 때마다 서명이 바뀌어 macOS 가 다른 앱으로 보고 전체 디스크 접근 권한을 풀어버림.
+Mac 마다 한 번 아래 스크립트로 로컬 서명 인증서를 만들면, 이후 빌드는 같은 서명이라 권한이 유지됨.
+
+```bash
+bash scripts/setup_signing.sh
+```
+
+- 인증서 이름 `CleanMac Local Signing`, 로그인 키체인에 저장 (10년)
+- `tauri.conf.json` 의 `bundle.macOS.signingIdentity` 가 이 이름을 가리킴. 인증서가 없는 Mac 에서 빌드하면 서명 단계에서 실패하므로 먼저 스크립트 실행
+- 첫 빌드 때 "codesign 이 키체인 접근" 창이 뜨면 **항상 허용**
+- 인증서를 처음 적용한 뒤 딱 한 번은 권한을 −로 지우고 다시 추가해야 함
+- 애플 공증이 아니라서 다른 사람 Mac 에서는 여전히 첫 실행 때 우클릭 → 열기 필요
+
 **제약**
 - 기본 빌드는 Apple Silicon 전용 (`aarch64`). Intel 도 되는 유니버설 빌드는
   `rustup target add x86_64-apple-darwin` 후 `npm run tauri build -- --target universal-apple-darwin`

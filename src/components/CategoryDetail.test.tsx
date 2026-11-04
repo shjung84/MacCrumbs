@@ -51,3 +51,11 @@ test("permission denied and running warnings with settings button", () => {
   fireEvent.click(screen.getByRole("button", { name: "설정 열기" }));
   expect(onOpenFDA).toHaveBeenCalled();
 });
+
+test("loading state hides stale rows and shows spinner", () => {
+  const A = cat("logs", "로그", "A", "rm", [item("/Users/t/Library/Logs/x", 10)]);
+  render(<CategoryDetail category={A} loading checked="none" selected={new Set()} {...noop} />);
+  expect(screen.getByRole("status")).toHaveTextContent("다시 스캔 중");
+  expect(screen.queryByText("~/Library/Logs/x")).toBeNull();
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+});

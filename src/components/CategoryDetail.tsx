@@ -8,6 +8,7 @@ export interface CategoryDetailProps {
   category: CategoryResult | null;
   checked: "all" | "some" | "none";
   selected: Set<string>;
+  loading?: boolean;
   pageSize?: number;
   onToggleCategory(): void;
   onToggleItem(path: string): void;
@@ -22,12 +23,12 @@ const fmtDate = (unix: number | null) => {
   return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
 };
 
-export function CategoryDetail({ category: c, checked, selected, pageSize = 200, ...h }: CategoryDetailProps) {
+export function CategoryDetail({ category: c, checked, selected, loading = false, pageSize = 200, ...h }: CategoryDetailProps) {
   const [limit, setLimit] = useState(pageSize);
   if (!c) {
     return (
       <div className="card detail">
-        <div className="detail-empty">왼쪽에서 항목을 선택하면 상세가 표시됨</div>
+        <div className="detail-empty"><span className="empty-art"><Icon name="folder" size={42} /></span><strong>정리할 항목을 살펴보세요</strong><span>왼쪽에서 항목을 선택하면 상세가 표시됨</span></div>
       </div>
     );
   }
@@ -46,6 +47,15 @@ export function CategoryDetail({ category: c, checked, selected, pageSize = 200,
         </div>
         <span className={`badge ${c.grade}`}>{c.grade}</span>
       </div>
+      {loading ? (
+        <div className="detail-loading" role="status">
+          <span className="spinner lg" />
+          <span>다시 스캔 중…</span>
+          <div className="skeleton-rows" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => <span key={i} style={{ animationDelay: `${i * 0.08}s` }} />)}
+          </div>
+        </div>
+      ) : <>
       {(c.permission_denied > 0 || c.skipped_running.length > 0) && (
         <div className="detail-warn">
           {c.permission_denied > 0 && (
@@ -115,6 +125,7 @@ export function CategoryDetail({ category: c, checked, selected, pageSize = 200,
           )}
         </div>
       )}
+      </>}
     </div>
   );
 }
