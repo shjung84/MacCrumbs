@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../lib/api";
+import { formatBytes } from "../lib/format";
+import { formatRate, recommend, type Recommendation } from "../lib/recommend";
+import type { SystemStats, TraySummary } from "../lib/types";
+
+const STALE_MS = 30 * 60 * 1000;
+const STATS_INTERVAL_MS = 3000;
+
+const batteryLabel = (b: NonNullable<SystemStats["battery"]>) => {
+  if (b.state === "charging") return "충전 중";
+  if (b.state === "charged") return "충전 완료";
+  if (b.remaining_min !== null) return `${Math.floor(b.remaining_min / 60)}시간 ${b.remaining_min % 60}분 남음`;
+  return "방전 중";
+};
+
+export function TrayView() {
+  const [summary, setSummary] = useState<TraySummary | null>(null);
+  const [stats, setStats] = useState<SystemStats | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [autostart, setAutostart] = useState(false);
+
+  const refreshSummary = useCallback(async () => {
+    const s = await api.traySummary();
+    setSummary(s);
+    const stale = s.scanned_at === null || Date.now() - s.scanned_at * 1000 > STALE_MS;
+    if (stale && !s.scanning) {
+      api.scanQuick().then(() => api.traySummary().then(setSummary)).catch(() => {});
+    }
+  }, []);
+
+  const refreshStats = useCallback(() => api.systemStats().then(setStats).catch(() => {}), []);
+
+  useEffect(() => {
+    refreshSummary();
+    refreshStats();
+    api.autostartGet().then(setAutostart).catch(() => {});
+    const unlisteners: Array<() => void> = [];
+    api.onTrayShown(() => {
+      refreshSummary();
+      refreshStats();
+      setMenu(false);
+    }).then((u) => unlisteners.push(u));
+    api.onBgScan(() => refreshSummary()).then((u) => unlisteners.push(u));
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") refreshStats();
+    }, STATS_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+      unlisteners.forEach((u) => u());
+    };
+  }, [refreshSummary, refreshStats]);
+
+  const recs: Recommendation[] = summary
+    ? recommend({ trash_bytes: summary.trash_bytes, a_bytes: summary.a_bytes, permission_denied: summary.permission_denied })
+    : [];
+
+  const act = (r: Recommendation) => {
+    if (r.id === "permission") api.openFullDiskAccessSettings();
+    else api.showMainWindow();
+  };
+
+  const toggleAutostart = async () => {
+    try {
+      await api.autostartSet(!autostart);
+      setAutostart(!autostart);
+    } catch {
+      /* 실패 시 이전 상태 유지 */
+    }
+  };
+
+  const used = stats ? stats.disk.total - stats.disk.free : 0;
+  const diskPct = stats && stats.disk.total > 0 ? Math.round((used / stats.disk.total) * 100) : 0;
+  const memPct = stats && stats.mem_total > 0 ? Math.round((stats.mem_used / stats.mem_total) * 100) : 0;
+
+  return (
+    <div className="tray">
+      <section>
+        <h2>권장사항</h2>
+        {summary === null ? (
+          <div className="tray-empty">불러오는 중…</div>
+        ) : recs.length === 0 ? (
+          <div className="tray-empty">{summary.scanning ? "스캔 중…" : "지금은 정리할 게 없음"}</div>
+        ) : (
+          <div className="tray-recs">
+            {recs.map((r) => (
+              <div className="tray-rec" key={r.id}>
+                <div className="tray-rec-title">{r.title}</div>
+                <button className="primary" onClick={() => act(r)}>
+                  {r.action}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2>Mac 개요</h2>
+        <div className="tray-grid">
+          <div className="tray-stat">
+            <div className="label">Macintosh HD</div>
+            <div className="value">{stats ? `여유 ${formatBytes(stats.disk.free)}` : "—"}</div>
+            <div className="bar"><span style={{ width: `${diskPct}%` }} /></div>
+          </div>
+          <div className="tray-stat">
+            <div className="label">메모리</div>
+            <div className="value">{stats ? `${formatBytes(stats.mem_used)} / ${formatBytes(stats.mem_total)}` : "—"}</div>
+            <div className="bar"><span style={{ width: `${memPct}%` }} /></div>
+          </div>
+          <div className="tray-stat">
+            <div className="label">CPU</div>
+            <div className="value">{stats ? `부하 ${Math.round(stats.cpu_load)}%` : "—"}</div>
+          </div>
+          {stats?.battery && (
+            <div className="tray-stat">
+              <div className="label">배터리</div>
+              <div className="value">{stats.battery.percent}%</div>
+              <div className="sub">{batteryLabel(stats.battery)}</div>
+            </div>
+          )}
+          <div className="tray-stat">
+            <div className="label">네트워크</div>
+            <div className="value">↑ {stats ? formatRate(stats.net_up_bps) : "—"}</div>
+            <div className="sub">↓ {stats ? formatRate(stats.net_down_bps) : "—"}</div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="tray-foot">
+        <div className="tray-cleanable">
+          {summary?.scanning
+            ? "스캔 중…"
+            : summary && summary.cleanable_bytes > 0
+              ? `최대 ${formatBytes(summary.cleanable_bytes)} 정리 가능`
+              : "정리 가능한 정크 없음"}
+        </div>
+        <button className="primary" onClick={() => api.showMainWindow()}>
+          대시보드 열기
+        </button>
+        <button className="ghost" aria-label="설정" onClick={() => setMenu((m) => !m)}>
+          ⚙
+        </button>
+        {menu && (
+          <div className="tray-menu">
+            <label>
+              <input type="checkbox" checked={autostart} onChange={toggleAutostart} /> 로그인 시 자동 시작
+            </label>
+            <button className="ghost" onClick={() => api.quitApp()}>
+              CleanMac 종료
+            </button>
+          </div>
+        )}
+      </footer>
+    </div>
+  );
+}

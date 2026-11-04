@@ -73,6 +73,25 @@ pub struct DiskUsage {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Battery {
+    pub percent: u8,
+    /// "charging" | "discharging" | "charged" | "unknown"
+    pub state: String,
+    pub remaining_min: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SystemStats {
+    pub disk: DiskUsage,
+    pub mem_total: u64,
+    pub mem_used: u64,
+    pub cpu_load: f32,
+    pub battery: Option<Battery>,
+    pub net_up_bps: u64,
+    pub net_down_bps: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ScanProgress {
     pub category: String,
     /// "running" | "done" | "error"

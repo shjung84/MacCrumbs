@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { api } from "./lib/api";
-import { isCategoryChecked, selectionReducer, toSelections, totals } from "./lib/selection";
+import { isAllSelected, isCategoryChecked, selectionReducer, toSelections, totals } from "./lib/selection";
 import type { CleanResult, DiskUsage, ScanProgress, ScanResult } from "./lib/types";
-import { BottomBar } from "./components/BottomBar";
-import { CategoryCard } from "./components/CategoryCard";
+import { CategoryDetail } from "./components/CategoryDetail";
+import { CategoryList, type SortKey } from "./components/CategoryList";
 import { ConfirmModal } from "./components/ConfirmModal";
-import { Header } from "./components/Header";
+import { DiskCard } from "./components/DiskCard";
 import { ResultView } from "./components/ResultView";
+import { Sidebar } from "./components/Sidebar";
+import { SummaryCards } from "./components/SummaryCards";
+import { TopBar } from "./components/TopBar";
 
 type Progress = Record<string, ScanProgress["status"]>;
 interface Outcome {
@@ -20,12 +23,14 @@ export default function App() {
   const [progress, setProgress] = useState<Progress>({});
   const [scanning, setScanning] = useState(false);
   const [selection, dispatch] = useReducer(selectionReducer, {});
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>("size");
   const [modal, setModal] = useState(false);
   const [cleaning, setCleaning] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [disk, setDisk] = useState<DiskUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [autostart, setAutostart] = useState(false);
 
   const categories = scan?.categories ?? [];
 
@@ -33,7 +38,7 @@ export default function App() {
 
   const runScan = useCallback(async () => {
     setScanning(true);
-    setError(null);
+    setProgress({});
     try {
       const r = await api.scanAll();
       setScan(r);
@@ -48,27 +53,35 @@ export default function App() {
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    api.onScanProgress((p) => setProgress((s) => ({ ...s, [p.category]: p.status }))).then((u) => (unlisten = u));
+    let cancelled = false;
+    api.onScanProgress((p) => setProgress((s) => ({ ...s, [p.category]: p.status }))).then((u) => {
+      if (cancelled) u();
+      else unlisten = u;
+    });
+    api.autostartGet().then(setAutostart).catch(() => {});
     refreshDisk();
     runScan();
-    return () => unlisten?.();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
   }, [runScan, refreshDisk]);
 
   const sums = useMemo(() => totals(selection, categories), [selection, categories]);
-  const gradeABytes = useMemo(
-    () => categories.filter((c) => c.grade === "A").reduce((s, c) => s + c.total_bytes, 0),
-    [categories],
-  );
+  const cleanable = useMemo(() => {
+    const cs = categories.filter((c) => c.grade !== "C");
+    return {
+      bytes: cs.reduce((s, c) => s + c.total_bytes, 0),
+      categoryCount: cs.filter((c) => c.items.length > 0).length,
+      fileCount: cs.reduce((s, c) => s + c.items.length, 0),
+    };
+  }, [categories]);
 
-  const toggleExpand = (id: string) =>
-    setExpanded((s) => {
-      const n = new Set(s);
-      n.has(id) ? n.delete(id) : n.add(id);
-      return n;
-    });
+  const selectedCategory = categories.find((c) => c.id === selectedId) ?? null;
 
   const doClean = async () => {
     setModal(false);
+    setError(null);
     setCleaning("정리 준비 중…");
     const before = await api.diskUsage();
     const un = await api.onCleanProgress((p) => setCleaning(`정리 중 ${p.done}/${p.total}`));
@@ -87,56 +100,86 @@ export default function App() {
     }
   };
 
-  if (outcome) {
-    return (
-      <div className="app">
-        <Header disk={disk} scanning={scanning} gradeABytes={0} onRescan={() => {}} onSelectAllA={() => {}} />
-        <ResultView
-          result={outcome.clean}
-          before={outcome.before}
-          after={outcome.after}
-          onOpenHistory={() => api.openHistoryFolder()}
-          onClose={() => setOutcome(null)}
-        />
-      </div>
-    );
-  }
+  const toggleAutostart = async () => {
+    try {
+      await api.autostartSet(!autostart);
+      setAutostart(!autostart);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
 
   return (
-    <div className="app">
-      <Header
-        disk={disk}
+    <div className="layout">
+      <Sidebar
+        categories={categories}
         scanning={scanning}
-        gradeABytes={gradeABytes}
-        onRescan={runScan}
-        onSelectAllA={() => dispatch({ type: "selectAllGradeA", categories })}
+        selectedId={outcome ? null : selectedId}
+        onHome={() => { setSelectedId(null); setOutcome(null); }}
+        onSelect={(id) => { setSelectedId(id); setOutcome(null); }}
       />
-      {error && <div className="empty">{error}</div>}
-      <main className="grid">
-        {categories.map((c) => (
-          <CategoryCard
-            key={c.id}
-            category={c}
-            progress={scanning ? (progress[c.id] ?? "running") : (progress[c.id] ?? "done")}
-            checked={isCategoryChecked(selection, c)}
-            expanded={expanded.has(c.id)}
-            selected={selection[c.id] ?? new Set()}
-            onToggle={() => dispatch({ type: "toggleCategory", category: c })}
-            onExpand={() => toggleExpand(c.id)}
-            onToggleItem={(path) => dispatch({ type: "toggleItem", category: c, path })}
-            onReveal={(path) => api.revealInFinder(path)}
-            onOpenFDA={() => api.openFullDiskAccessSettings()}
-          />
-        ))}
-        {scanning && categories.length === 0 && <div className="empty">스캔 중…</div>}
-      </main>
-      <BottomBar
-        count={sums.count}
-        bytes={sums.bytes}
-        disabled={scanning || cleaning !== null}
-        busyText={cleaning ?? undefined}
-        onClean={() => setModal(true)}
-      />
+      <div className="main">
+        <TopBar
+          scannedAt={scan?.scanned_at ?? null}
+          scanning={scanning}
+          autostart={autostart}
+          onRescan={runScan}
+          onToggleAutostart={toggleAutostart}
+          onOpenHistory={() => api.openHistoryFolder()}
+          onOpenFDA={() => api.openFullDiskAccessSettings()}
+        />
+        {outcome ? (
+          <div className="main-scroll">
+            <ResultView
+              result={outcome.clean}
+              before={outcome.before}
+              after={outcome.after}
+              onOpenHistory={() => api.openHistoryFolder()}
+              onClose={() => setOutcome(null)}
+            />
+          </div>
+        ) : (
+          <div className="main-scroll">
+            {error && <div className="error-banner">{error}</div>}
+            {cleaning && <div className="progress-banner">{cleaning}</div>}
+            <DiskCard disk={disk} />
+            <SummaryCards
+              cleanableBytes={cleanable.bytes}
+              categoryCount={cleanable.categoryCount}
+              fileCount={cleanable.fileCount}
+              selectedCount={sums.count}
+              scanning={scanning || cleaning !== null}
+              onClean={() => setModal(true)}
+            />
+            <div className="panels">
+              <CategoryList
+                categories={categories}
+                progress={progress}
+                scanning={scanning}
+                checked={(c) => isCategoryChecked(selection, c)}
+                allSelected={isAllSelected(selection, categories)}
+                selectedId={selectedId}
+                sort={sort}
+                onSort={setSort}
+                onToggleAll={() =>
+                  dispatch(isAllSelected(selection, categories) ? { type: "clear" } : { type: "selectAll", categories })
+                }
+                onToggle={(c) => dispatch({ type: "toggleCategory", category: c })}
+                onSelect={setSelectedId}
+              />
+              <CategoryDetail
+                category={selectedCategory}
+                checked={selectedCategory ? isCategoryChecked(selection, selectedCategory) : "none"}
+                selected={selectedCategory ? (selection[selectedCategory.id] ?? new Set()) : new Set()}
+                onToggleCategory={() => selectedCategory && dispatch({ type: "toggleCategory", category: selectedCategory })}
+                onToggleItem={(path) => selectedCategory && dispatch({ type: "toggleItem", category: selectedCategory, path })}
+                onReveal={(path) => api.revealInFinder(path)}
+                onOpenFDA={() => api.openFullDiskAccessSettings()}
+              />
+            </div>
+          </div>
+        )}
+      </div>
       <ConfirmModal
         open={modal}
         count={sums.count}

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { CategoryResult, Grade, Item, Method } from "./types";
 import {
+  isAllSelected,
   isCategoryChecked,
   selectionReducer,
   toSelections,
@@ -59,6 +60,20 @@ describe("selectionReducer", () => {
   test("selectAllGradeA ignores B and C", () => {
     const s = selectionReducer({}, { type: "selectAllGradeA", categories: [A, B, C] });
     expect(totals(s, [A, B, C])).toEqual({ count: 2, bytes: 30, rm: 30, trash: 0 });
+  });
+
+  test("selectAll selects A and B but not C", () => {
+    const s = selectionReducer({}, { type: "selectAll", categories: [A, B, C] });
+    expect(totals(s, [A, B, C])).toEqual({ count: 4, bytes: 330, rm: 30, trash: 300 });
+    expect(isCategoryChecked(s, C)).toBe("none");
+  });
+
+  test("isAllSelected is true only when every A and B item is selected", () => {
+    let s = selectionReducer({}, { type: "selectAll", categories: [A, B, C] });
+    expect(isAllSelected(s, [A, B, C])).toBe(true);
+    s = selectionReducer(s, { type: "toggleItem", category: B, path: "/b/1" });
+    expect(isAllSelected(s, [A, B, C])).toBe(false);
+    expect(isAllSelected({}, [C])).toBe(false);
   });
 
   test("reconcile drops paths no longer present", () => {

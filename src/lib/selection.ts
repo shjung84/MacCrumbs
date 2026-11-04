@@ -6,6 +6,7 @@ export type SelectionAction =
   | { type: "toggleCategory"; category: CategoryResult }
   | { type: "toggleItem"; category: CategoryResult; path: string }
   | { type: "selectAllGradeA"; categories: CategoryResult[] }
+  | { type: "selectAll"; categories: CategoryResult[] }
   | { type: "clear" }
   | { type: "reconcile"; categories: CategoryResult[] };
 
@@ -41,6 +42,13 @@ export function selectionReducer(s: SelectionState, a: SelectionAction): Selecti
       }
       return next;
     }
+    case "selectAll": {
+      let next = s;
+      for (const c of a.categories) {
+        if (c.grade !== "C" && c.items.length > 0) next = withCategory(next, c.id, allPaths(c));
+      }
+      return next;
+    }
     case "clear":
       return {};
     case "reconcile": {
@@ -61,6 +69,13 @@ export function isCategoryChecked(s: SelectionState, c: CategoryResult): "all" |
   const cur = s[c.id];
   if (!cur || cur.size === 0 || c.items.length === 0) return "none";
   return cur.size >= c.items.length ? "all" : "some";
+}
+
+// A·B 전부 선택됐는지 (선택 가능한 항목이 하나도 없으면 false)
+export function isAllSelected(s: SelectionState, categories: CategoryResult[]): boolean {
+  const selectable = categories.filter((c) => c.grade !== "C" && c.items.length > 0);
+  if (selectable.length === 0) return false;
+  return selectable.every((c) => isCategoryChecked(s, c) === "all");
 }
 
 export function totals(s: SelectionState, categories: CategoryResult[]) {

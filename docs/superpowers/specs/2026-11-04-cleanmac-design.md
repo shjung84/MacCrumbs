@@ -173,3 +173,34 @@ CleanMac/
 ## 12. 리뷰 반영 (2026-11-04)
 
 빌더 체크에서 나온 8개 질문은 전부 내 결정으로 처리하고 본문에 **내 결정** 으로 표기함: 카테고리 겹침, B 등급 기본 해제, 앱 잔여물 범위 축소, 다운로드 판정 규칙, Xcode Archives → B 분리, brew cleanup 제거, 확보/휴지통 용량 분리, 이력 보기 = Finder.
+
+## 13. 상단바(트레이) 요약 — 2026-11-04 추가
+
+**의도**: 메인 창을 열지 않고도 상단바 아이콘 클릭 한 번으로 "지금 정리할 게 얼마나 있는지" 와 Mac 상태를 보고, 바로 정리로 넘어감.
+
+**구성**
+- 상단바 아이콘 (템플릿 이미지, 라이트/다크 자동). 좌클릭 → 팝오버, 우클릭 → 메뉴(대시보드 열기 / 로그인 시 자동 시작 토글 / 종료)
+- 팝오버: 테두리 없는 창 `tray` (360×560), 아이콘 바로 아래, 항상 위, 포커스 잃으면 숨김. 같은 React 번들에서 창 라벨로 분기
+- 메인 창 닫기 = 숨기기. 앱은 트레이에 상주. Dock 아이콘은 유지 — **내 결정** (Accessory 정책으로 숨기면 메인 창 전환이 어색함)
+- 백그라운드 스캔: 앱 시작 직후 1회 + 30분마다, `large_files` 제외(빠른 카테고리만). 결과는 메인 창과 같은 `AppState` 에 저장 — **내 결정**
+
+**팝오버 내용 (위→아래)**
+1. 권장사항 카드 (해당될 때만): 휴지통 ≥ 1 GB, A 등급 합계 ≥ 1 GB, 권한 필요 폴더 있음. 각 카드 버튼 → 메인 창 열고 해당 카테고리 선택된 상태로 — **내 결정**: 1차는 "대시보드 열기" 로 통일, 선택 연동은 2차
+2. Mac 개요: 디스크(여유/전체 바), 메모리(사용/전체), CPU 부하(%), 배터리(%, 충전 중/남은 시간), 네트워크(↑↓ 바이트/초)
+3. 하단: "최대 N GB 정리 가능" (A 등급 합계 + 휴지통) · 대시보드 열기 · 설정(자동 시작 토글, 종료)
+
+**데이터 소스**
+- 디스크·메모리·CPU·네트워크: `sysinfo`. 네트워크 속도는 호출 간 델타 / 경과 시간 (상태에 이전 샘플 보관)
+- 배터리: `pmset -g batt` 파싱 (`NN%; charging|discharging|charged; H:MM remaining`). 파싱 실패·데스크톱이면 배터리 섹션 숨김
+- CPU 온도·연결 기기 배터리: **범위 밖** (M 시리즈에서 신뢰성 없음)
+
+**자동 시작**: `tauri-plugin-autostart` (LaunchAgent). 기본 꺼짐
+
+**인터페이스 추가**
+```
+system_stats() -> { disk: DiskUsage, mem_total, mem_used, cpu_load: f32, battery: Option<{percent, state, remaining_min}>, net_up_bps, net_down_bps }
+tray_summary() -> { last_scan: Option<ScanResult 요약: {scanned_at, a_bytes, trash_bytes, permission_denied}>, scanning: bool }
+scan_quick() -> ScanResult   // large_files 제외, 백그라운드 타이머와 공유
+show_main_window(), hide_tray_window(), quit_app()
+autostart_get() -> bool, autostart_set(enabled: bool)
+```

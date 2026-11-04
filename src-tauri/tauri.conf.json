@@ -13,10 +13,24 @@
     "windows": [
       {
         "title": "CleanMac",
-        "width": 1000,
-        "height": 720,
-        "minWidth": 900,
-        "minHeight": 640
+        "width": 1280,
+        "height": 820,
+        "minWidth": 1000,
+        "minHeight": 700,
+        "label": "main"
+      },
+      {
+        "label": "tray",
+        "url": "index.html",
+        "title": "CleanMac 요약",
+        "width": 360,
+        "height": 560,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "resizable": false,
+        "shadow": true
       }
     ],
     "security": {

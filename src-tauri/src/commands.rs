@@ -1,6 +1,9 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::categories::{all_categories, build_ctx, home_dir};
@@ -8,12 +11,14 @@ use crate::cleaner::{self, Snapshot};
 use crate::fsutil::to_unix;
 use crate::history::history_dir;
 use crate::safety::running_bundle_ids;
-use crate::types::{CategoryResult, CleanResult, DiskUsage, ScanProgress, ScanResult, Selection};
+use crate::stats::StatsState;
+use crate::types::{CategoryResult, CleanResult, DiskUsage, ScanProgress, ScanResult, Selection, SystemStats};
 
 #[derive(Default)]
 pub struct AppState {
     pub snapshot: Mutex<Option<Snapshot>>,
     pub last_scan: Mutex<Option<ScanResult>>,
+    pub scanning: AtomicBool,
 }
 
 fn emit_progress(app: &AppHandle, category: &str, status: &str, r: Option<&CategoryResult>) {
@@ -28,50 +33,132 @@ fn emit_progress(app: &AppHandle, category: &str, status: &str, r: Option<&Categ
     );
 }
 
-fn store(state: &AppState, scan: ScanResult) {
+pub fn store(state: &AppState, scan: ScanResult) {
     *state.snapshot.lock().unwrap() = Some(Snapshot::from_scan(&scan));
     *state.last_scan.lock().unwrap() = Some(scan);
 }
 
-/// 카테고리 병렬 스캔. large_files 는 나머지가 끝난 뒤
+/// 카테고리 병렬 스캔. large_files 는 나머지가 끝난 뒤 (skip_large 면 생략)
+pub fn scan_core(app: &AppHandle, skip_large: bool) -> ScanResult {
+    let state = app.state::<AppState>();
+    state.scanning.store(true, Ordering::SeqCst);
+    let ctx = build_ctx(home_dir());
+    let cats = all_categories();
+    let (fast, slow): (Vec<_>, Vec<_>) = cats.iter().partition(|c| c.id() != "large_files");
+    let groups = if skip_large { vec![fast] } else { vec![fast, slow] };
+    let mut results: Vec<CategoryResult> = Vec::new();
+    for group in groups {
+        let scanned: Vec<CategoryResult> = std::thread::scope(|s| {
+            let handles: Vec<_> = group
+                .iter()
+                .map(|c| {
+                    let ctx = &ctx;
+                    s.spawn(move || {
+                        emit_progress(app, c.id(), "running", None);
+                        let r = c.scan(ctx);
+                        emit_progress(app, c.id(), "done", Some(&r));
+                        r
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().expect("scan thread")).collect()
+        });
+        results.extend(scanned);
+    }
+    // 스펙 순서 유지
+    let order: Vec<&str> = all_categories().iter().map(|c| c.id()).collect();
+    results.sort_by_key(|r| order.iter().position(|id| *id == r.id).unwrap_or(usize::MAX));
+    state.scanning.store(false, Ordering::SeqCst);
+    ScanResult { scanned_at: to_unix(std::time::SystemTime::now()), categories: results }
+}
+
 #[tauri::command]
 pub async fn scan_all(app: AppHandle, state: State<'_, AppState>) -> Result<ScanResult, String> {
     let scan = tauri::async_runtime::spawn_blocking({
         let app = app.clone();
-        move || {
-            let ctx = build_ctx(home_dir());
-            let cats = all_categories();
-            let (fast, slow): (Vec<_>, Vec<_>) = cats.iter().partition(|c| c.id() != "large_files");
-            let mut results: Vec<CategoryResult> = Vec::new();
-            for group in [fast, slow] {
-                let scanned: Vec<CategoryResult> = std::thread::scope(|s| {
-                    let handles: Vec<_> = group
-                        .iter()
-                        .map(|c| {
-                            let ctx = &ctx;
-                            let app = &app;
-                            s.spawn(move || {
-                                emit_progress(app, c.id(), "running", None);
-                                let r = c.scan(ctx);
-                                emit_progress(app, c.id(), "done", Some(&r));
-                                r
-                            })
-                        })
-                        .collect();
-                    handles.into_iter().map(|h| h.join().expect("scan thread")).collect()
-                });
-                results.extend(scanned);
-            }
-            // 스펙 순서 유지
-            let order: Vec<&str> = all_categories().iter().map(|c| c.id()).collect();
-            results.sort_by_key(|r| order.iter().position(|id| *id == r.id).unwrap_or(usize::MAX));
-            ScanResult { scanned_at: to_unix(std::time::SystemTime::now()), categories: results }
-        }
+        move || scan_core(&app, false)
     })
     .await
     .map_err(|e| e.to_string())?;
     store(&state, scan.clone());
     Ok(scan)
+}
+
+/// large_files 제외 빠른 스캔. 트레이·백그라운드용
+#[tauri::command]
+pub async fn scan_quick(app: AppHandle, state: State<'_, AppState>) -> Result<ScanResult, String> {
+    let scan = tauri::async_runtime::spawn_blocking({
+        let app = app.clone();
+        move || scan_core(&app, true)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    store(&state, scan.clone());
+    Ok(scan)
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct TraySummary {
+    pub scanned_at: Option<i64>,
+    pub a_bytes: u64,
+    pub trash_bytes: u64,
+    pub cleanable_bytes: u64,
+    pub permission_denied: u32,
+    pub scanning: bool,
+}
+
+#[tauri::command]
+pub fn tray_summary(state: State<'_, AppState>) -> TraySummary {
+    let scanning = state.scanning.load(Ordering::SeqCst);
+    let guard = state.last_scan.lock().unwrap();
+    let Some(scan) = guard.as_ref() else {
+        return TraySummary { scanning, ..Default::default() };
+    };
+    let mut s = TraySummary { scanned_at: Some(scan.scanned_at), scanning, ..Default::default() };
+    for c in &scan.categories {
+        s.permission_denied += c.permission_denied;
+        if c.grade == crate::types::Grade::A {
+            s.a_bytes += c.total_bytes;
+        }
+        if c.id == "trash" {
+            s.trash_bytes = c.total_bytes;
+        }
+    }
+    s.cleanable_bytes = s.a_bytes;
+    s
+}
+
+#[tauri::command]
+pub fn system_stats(stats: State<'_, StatsState>) -> SystemStats {
+    stats.collect(&home_dir())
+}
+
+#[tauri::command]
+pub fn show_main_window(app: AppHandle) {
+    crate::tray::show_main(&app);
+}
+
+#[tauri::command]
+pub fn hide_tray_window(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(crate::tray::TRAY_WINDOW) {
+        let _ = w.hide();
+    }
+}
+
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let m = app.autolaunch();
+    if enabled { m.enable() } else { m.disable() }.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -59,3 +59,28 @@ export interface CleanProgress {
   total: number;
   bytes_freed: number;
 }
+
+export interface Battery {
+  percent: number;
+  state: "charging" | "discharging" | "charged" | "unknown";
+  remaining_min: number | null;
+}
+
+export interface SystemStats {
+  disk: DiskUsage;
+  mem_total: number;
+  mem_used: number;
+  cpu_load: number;
+  battery: Battery | null;
+  net_up_bps: number;
+  net_down_bps: number;
+}
+
+export interface TraySummary {
+  scanned_at: number | null;
+  a_bytes: number;
+  trash_bytes: number;
+  cleanable_bytes: number;
+  permission_denied: number;
+  scanning: boolean;
+}
