@@ -4,6 +4,8 @@ import { Icon } from "./icons";
 export interface TopBarProps {
   scannedAt: number | null;
   scanning: boolean;
+  scanDone: number;
+  scanTotal: number;
   autostart: boolean;
   onRescan(): void;
   onToggleAutostart(): void;
@@ -24,11 +26,17 @@ export function TopBar(p: TopBarProps) {
   return (
     <div className="topbar">
       <h1>Mac 정리 현황</h1>
-      <span className="last-scan">
-        <Icon name="refresh" size={15} />
-        {p.scanning ? "스캔 중…" : p.scannedAt ? `마지막 스캔: ${formatScanTime(p.scannedAt)}` : "아직 스캔 안 함"}
+      <span className={`last-scan ${p.scanning ? "scanning" : ""}`} role="status" aria-live="polite">
+        <Icon name="refresh" size={15} className={p.scanning ? "spin" : undefined} />
+        {p.scanning
+          ? `스캔 중 ${Math.min(p.scanDone, p.scanTotal)}/${p.scanTotal}`
+          : p.scannedAt
+            ? `마지막 스캔: ${formatScanTime(p.scannedAt)}`
+            : "아직 스캔 안 함"}
       </span>
-      <button className="primary" onClick={p.onRescan} disabled={p.scanning}>다시 스캔</button>
+      <button className="primary" onClick={p.onRescan} disabled={p.scanning}>
+        {p.scanning ? <><span className="spinner on-accent" /> 스캔 중…</> : "다시 스캔"}
+      </button>
       <div className="topbar-tools">
         <button className="icon" aria-label="도움말" onClick={() => { setHelp((h) => !h); setMenu(false); }}>
           <Icon name="help" size={20} />

@@ -91,7 +91,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app)?;
     TrayIconBuilder::with_id("main-tray")
         .icon(icon)
-        .icon_as_template(false)
+        .icon_as_template(true)
         .tooltip("CleanMac")
         .menu(&menu)
         .show_menu_on_left_click(false)

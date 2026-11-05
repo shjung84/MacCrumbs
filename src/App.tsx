@@ -13,6 +13,7 @@ import { SummaryCards } from "./components/SummaryCards";
 import { TopBar } from "./components/TopBar";
 
 type Progress = Record<string, ScanProgress["status"]>;
+const SCAN_TOTAL = 12;
 interface Outcome {
   clean: CleanResult;
   before: DiskUsage;
@@ -130,6 +131,8 @@ export default function App() {
         <TopBar
           scannedAt={scan?.scanned_at ?? null}
           scanning={scanning || busy !== null}
+          scanDone={Object.values(progress).filter((v) => v === "done").length}
+          scanTotal={SCAN_TOTAL}
           autostart={autostart}
           onRescan={runScan}
           onToggleAutostart={toggleAutostart}
