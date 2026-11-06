@@ -10,11 +10,23 @@ import type {
   Selection,
   SystemStats,
   TraySummary,
+  MemoryDetail,
+  BatteryDetail,
+  DiskDetail,
+  NetworkDetail,
+  SpeedResult,
 } from "./types";
 
 export const api = {
   scanAll: () => invoke<ScanResult>("scan_all"),
   scanQuick: () => invoke<ScanResult>("scan_quick"),
+  memoryDetail: () => invoke<MemoryDetail>("memory_detail"),
+  batteryDetail: () => invoke<BatteryDetail>("battery_detail"),
+  diskDetail: () => invoke<DiskDetail>("disk_detail"),
+  networkDetail: () => invoke<NetworkDetail>("network_detail"),
+  speedTest: () => invoke<SpeedResult>("speed_test"),
+  quitAppBundle: (bundleId: string) => invoke<void>("quit_app_bundle", { bundleId }),
+  traySetExpanded: (expanded: boolean) => invoke<void>("tray_set_expanded", { expanded }),
   traySummary: () => invoke<TraySummary>("tray_summary"),
   systemStats: () => invoke<SystemStats>("system_stats"),
   showMainWindow: () => invoke<void>("show_main_window"),

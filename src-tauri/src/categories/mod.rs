@@ -6,6 +6,7 @@ pub mod large_files;
 pub mod launch_agents;
 pub mod logs;
 pub mod mail_attachments;
+pub mod media_cache;
 pub mod old_downloads;
 pub mod trash;
 pub mod user_cache;
@@ -71,6 +72,7 @@ pub fn all_categories() -> Vec<Box<dyn Category>> {
         Box::new(logs::Logs),
         Box::new(dev_cache::DevCache),
         Box::new(xcode_archives::XcodeArchives),
+        Box::new(media_cache::MediaCache),
         Box::new(trash::Trash),
         Box::new(browser_cache::BrowserCache),
         Box::new(mail_attachments::MailAttachments),
@@ -231,12 +233,12 @@ mod tests {
     }
 
     #[test]
-    fn registry_has_twelve_in_spec_order() {
+    fn registry_has_thirteen_in_spec_order() {
         let ids: Vec<&str> = all_categories().iter().map(|c| c.id()).collect();
         assert_eq!(
             ids,
             vec![
-                "user_cache", "logs", "dev_cache", "xcode_archives", "trash", "browser_cache",
+                "user_cache", "logs", "dev_cache", "xcode_archives", "media_cache", "trash", "browser_cache",
                 "mail_attachments", "ios_backups", "old_downloads", "app_leftovers",
                 "launch_agents", "large_files"
             ]

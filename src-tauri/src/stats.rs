@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use sysinfo::{Networks, System};
 
+use crate::details::{pick_temp, read_temps, NetHistory};
 use crate::disk::disk_usage;
 use crate::types::{Battery, SystemStats};
 
@@ -56,6 +57,7 @@ pub struct StatsState {
     sys: Mutex<System>,
     nets: Mutex<Networks>,
     last: Mutex<Option<NetSample>>,
+    pub history: Mutex<NetHistory>,
 }
 
 impl Default for StatsState {
@@ -73,6 +75,7 @@ impl StatsState {
             sys: Mutex::new(sys),
             nets: Mutex::new(Networks::new_with_refreshed_list()),
             last: Mutex::new(None),
+            history: Mutex::new(NetHistory::default()),
         }
     }
 
@@ -95,6 +98,9 @@ impl StatsState {
         let (net_up_bps, net_down_bps) = {
             let mut last = self.last.lock().unwrap();
             let rate = net_rate(last.as_ref(), &cur);
+            if last.is_some() {
+                self.history.lock().unwrap().push(rate.0, rate.1);
+            }
             *last = Some(cur);
             rate
         };
@@ -106,7 +112,13 @@ impl StatsState {
             battery: battery(),
             net_up_bps,
             net_down_bps,
+            cpu_temp: pick_temp(&read_temps(), "PMU tdie"),
         }
+    }
+
+    /// 마지막 샘플의 누적 송수신량 (rx, tx)
+    pub fn totals(&self) -> (u64, u64) {
+        self.last.lock().unwrap().map(|s| (s.rx, s.tx)).unwrap_or((0, 0))
     }
 }
 
@@ -159,5 +171,14 @@ mod tests {
         let s = StatsState::new().collect(Path::new("/"));
         assert!(s.mem_total > 0 && s.mem_used <= s.mem_total);
         assert!(s.disk.total > 0);
+    }
+
+    #[test]
+    fn history_grows_from_second_sample() {
+        let st = StatsState::new();
+        st.collect(Path::new("/"));
+        assert_eq!(st.history.lock().unwrap().samples.len(), 0);
+        st.collect(Path::new("/"));
+        assert_eq!(st.history.lock().unwrap().samples.len(), 1);
     }
 }

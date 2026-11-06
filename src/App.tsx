@@ -13,7 +13,7 @@ import { SummaryCards } from "./components/SummaryCards";
 import { TopBar } from "./components/TopBar";
 
 type Progress = Record<string, ScanProgress["status"]>;
-const SCAN_TOTAL = 12;
+const SCAN_TOTAL = 13;
 interface Outcome {
   clean: CleanResult;
   before: DiskUsage;

@@ -11,6 +11,7 @@ use crate::cleaner::{self, Snapshot};
 use crate::fsutil::to_unix;
 use crate::history::history_dir;
 use crate::safety::running_bundle_ids;
+use crate::details::{self, BatteryDetail, DiskBreakdown, DiskDetail, MemoryDetail, NetworkDetail, SpeedResult, WifiInfo};
 use crate::stats::StatsState;
 use crate::types::{CategoryResult, CleanResult, DiskUsage, ScanProgress, ScanResult, Selection, SystemStats};
 
@@ -131,6 +132,122 @@ pub fn tray_summary(state: State<'_, AppState>) -> TraySummary {
 #[tauri::command]
 pub fn system_stats(stats: State<'_, StatsState>) -> SystemStats {
     stats.collect(&home_dir())
+}
+
+#[derive(Default)]
+pub struct DetailsCache {
+    pub disk: Mutex<Option<DiskBreakdown>>,
+    pub disk_computing: AtomicBool,
+    pub wifi: Mutex<Option<(std::time::Instant, Option<WifiInfo>)>>,
+    pub wifi_loading: AtomicBool,
+}
+
+const DISK_TTL_SECS: i64 = 3600;
+const WIFI_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+#[tauri::command]
+pub async fn memory_detail() -> Result<MemoryDetail, String> {
+    tauri::async_runtime::spawn_blocking(details::memory_detail).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn battery_detail() -> Result<BatteryDetail, String> {
+    tauri::async_runtime::spawn_blocking(details::battery_detail).await.map_err(|e| e.to_string())
+}
+
+/// 분류 계산은 백그라운드. 계산 중이면 이전 값 또는 None 과 computing=true
+pub fn ensure_disk_breakdown(app: &AppHandle) {
+    let cache = app.state::<DetailsCache>();
+    let now = to_unix(std::time::SystemTime::now());
+    let stale = cache.disk.lock().unwrap().as_ref().map(|d| now - d.computed_at > DISK_TTL_SECS).unwrap_or(true);
+    if !stale || cache.disk_computing.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let home = home_dir();
+        let du = crate::disk::disk_usage(&home);
+        let d = details::compute_disk_breakdown(&home, du.total, du.free);
+        let cache = app.state::<DetailsCache>();
+        *cache.disk.lock().unwrap() = Some(d);
+        cache.disk_computing.store(false, Ordering::SeqCst);
+    });
+}
+
+#[tauri::command]
+pub async fn disk_detail(app: AppHandle) -> Result<DiskDetail, String> {
+    ensure_disk_breakdown(&app);
+    let trash_bytes = {
+        let st = app.state::<AppState>();
+        let g = st.last_scan.lock().unwrap();
+        g.as_ref().and_then(|s| s.categories.iter().find(|c| c.id == "trash").map(|c| c.total_bytes))
+    };
+    let (breakdown, computing) = {
+        let cache = app.state::<DetailsCache>();
+        let d = cache.disk.lock().unwrap().clone();
+        (d, cache.disk_computing.load(Ordering::SeqCst))
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let du = crate::disk::disk_usage(&home_dir());
+        let smart_ok = std::process::Command::new("diskutil")
+            .args(["info", "/"])
+            .output()
+            .ok()
+            .and_then(|o| details::parse_smart(&String::from_utf8_lossy(&o.stdout)));
+        DiskDetail {
+            total: du.total,
+            free: du.free,
+            breakdown,
+            computing,
+            smart_ok,
+            temperature_c: details::pick_temp(&details::read_temps(), "NAND"),
+            trash_bytes,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn network_detail(app: AppHandle, stats: State<'_, StatsState>) -> NetworkDetail {
+    let s = stats.collect(&home_dir());
+    let (rx_total, tx_total) = stats.totals();
+    let history = stats.history.lock().unwrap().samples.clone();
+    let cache = app.state::<DetailsCache>();
+    let cached = cache.wifi.lock().unwrap().clone();
+    let fresh = cached.as_ref().map(|(at, _)| at.elapsed() < WIFI_TTL).unwrap_or(false);
+    if !fresh && !cache.wifi_loading.swap(true, Ordering::SeqCst) {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let w = details::wifi_info();
+            let cache = app.state::<DetailsCache>();
+            *cache.wifi.lock().unwrap() = Some((std::time::Instant::now(), w));
+            cache.wifi_loading.store(false, Ordering::SeqCst);
+        });
+    }
+    NetworkDetail {
+        rx_total,
+        tx_total,
+        up_bps: s.net_up_bps,
+        down_bps: s.net_down_bps,
+        history,
+        wifi: cached.and_then(|(_, w)| w),
+    }
+}
+
+#[tauri::command]
+pub async fn speed_test() -> Result<SpeedResult, String> {
+    tauri::async_runtime::spawn_blocking(details::speed_test).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn quit_app_bundle(bundle_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || details::quit_app(&bundle_id)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn tray_set_expanded(app: AppHandle, expanded: bool) {
+    crate::tray::set_expanded(&app, expanded);
 }
 
 #[tauri::command]

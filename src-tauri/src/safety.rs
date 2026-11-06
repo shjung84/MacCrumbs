@@ -6,6 +6,8 @@ use std::process::Command;
 #[derive(Clone, Debug)]
 pub struct Blacklist {
     roots: Vec<PathBuf>,
+    /// 막힌 루트 안에서 예외로 허용하는 정확한 캐시 경로
+    allowed: Vec<PathBuf>,
 }
 
 impl Blacklist {
@@ -24,13 +26,17 @@ impl Blacklist {
         ];
         let mut roots: Vec<PathBuf> = system.iter().map(PathBuf::from).collect();
         roots.extend(user.iter().map(|p| home.join(p)));
-        Self { roots }
+        let allowed = vec![home.join("Movies/CapCut/User Data/Cache")];
+        Self { roots, allowed }
     }
 
     /// roots 와 같거나 하위, 또는 경로 구성요소에 .git 포함
     pub fn is_blocked(&self, p: &Path) -> bool {
         if p.components().any(|c| c.as_os_str() == ".git") {
             return true;
+        }
+        if self.allowed.iter().any(|a| p.starts_with(a)) {
+            return false;
         }
         self.roots.iter().any(|r| p.starts_with(r))
     }
@@ -93,6 +99,16 @@ mod tests {
         assert!(!b.is_blocked(Path::new(
             "/Users/t/Library/Application Support/MobileSync/Backup/a"
         )));
+    }
+
+    #[test]
+    fn capcut_cache_is_the_only_exception_under_movies() {
+        let b = Blacklist::for_home(Path::new("/Users/t"));
+        assert!(!b.is_blocked(Path::new("/Users/t/Movies/CapCut/User Data/Cache/SmartCrop/a.mp4")));
+        assert!(b.is_blocked(Path::new("/Users/t/Movies/CapCut/User Data/Projects/p")));
+        assert!(b.is_blocked(Path::new("/Users/t/Movies/CapCut/260919.mp4")));
+        assert!(b.is_blocked(Path::new("/Users/t/Movies/trip.mov")));
+        assert!(b.is_blocked(Path::new("/Users/t/Movies/CapCut/User Data/CacheOther")));
     }
 
     #[test]

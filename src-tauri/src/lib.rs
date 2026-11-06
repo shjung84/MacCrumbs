@@ -1,6 +1,7 @@
 pub mod categories;
 pub mod cleaner;
 pub mod commands;
+pub mod details;
 pub mod disk;
 pub mod fsutil;
 pub mod history;
@@ -21,8 +22,10 @@ pub fn run() {
         ))
         .manage(AppState::default())
         .manage(stats::StatsState::new())
+        .manage(DetailsCache::default())
         .setup(|app| {
             tray::setup(app.handle())?;
+            ensure_disk_breakdown(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -40,7 +43,14 @@ pub fn run() {
             hide_tray_window,
             quit_app,
             autostart_get,
-            autostart_set
+            autostart_set,
+            memory_detail,
+            battery_detail,
+            disk_detail,
+            network_detail,
+            speed_test,
+            quit_app_bundle,
+            tray_set_expanded
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -204,3 +204,29 @@ scan_quick() -> ScanResult   // large_files 제외, 백그라운드 타이머와
 show_main_window(), hide_tray_window(), quit_app()
 autostart_get() -> bool, autostart_set(enabled: bool)
 ```
+
+## 14. 상단바 상세 패널 — 2026-11-05 추가
+
+**의도**: 팝오버의 디스크·메모리·배터리·네트워크 타일을 누르면 팝오버 왼쪽에 상세 패널이 펼쳐짐 (CleanMyMac 메뉴 방식). 다시 누르거나 팝오버가 닫히면 접힘.
+
+**창 동작**: 팝오버 창 폭 360 → 800 으로 넓히고 오른쪽 끝은 고정 (왼쪽으로 확장). 선택된 타일은 핑크 테두리.
+
+| 패널 | 내용 | 소스 |
+|---|---|---|
+| 메모리 | 사용 가능 / 전체, 링(활성화·와이어드·압축됨), 압력 %, 스왑 사용량, 최대 소비 앱 5개 + 종료 | `vm_stat`, `hw.memsize`, `memory_pressure -Q`, `vm.swapusage`, sysinfo 프로세스를 `.app` 단위로 합산 |
+| 디스크 | 여유 / 전체, 링(동영상·응용 프로그램·이미지·문서·오디오·기타), SMART 상태(정상/이상), SSD 온도, 휴지통 사용량 | Spotlight(`mdfind -onlyin ~`) + `/Applications` 용량, `diskutil info /`, sysinfo `NAND` 센서, 마지막 스캔의 trash |
+| 배터리 | %, 충전 상태, 남은 시간, 충전 사이클 N/설계값, 건강 %(AppleRawMaxCapacity ÷ DesignCapacity), 온도 | `pmset -g batt`, `ioreg -rn AppleSmartBattery` |
+| 네트워크 | 다운로드/업로드 누적·실시간 속도, 최근 60 샘플 그래프, Wi-Fi 보안 방식(개방이면 경고), 속도 테스트 | sysinfo Networks, `system_profiler SPAirPortDataType -json`(10초 걸려 60초 캐시), `networkQuality -c` |
+
+- CPU 타일에 온도 추가: sysinfo Components 중 `PMU tdie*` 최댓값 (0~130℃ 범위만). 없으면 숨김
+- 앱 종료: 번들 ID 가 있는 앱만, `osascript` 로 정상 종료 요청. 확인 창 거침. CleanMac 자신은 제외 — **내 결정**
+- 디스크 분류는 홈 폴더 기준 + 응용 프로그램. 시작 시 백그라운드 계산 후 1시간 캐시. "기타" = 사용량 − 분류 합계 — **내 결정**
+- 디스크 건강 %·연결 기기·보안 솔루션·Dropbox 는 범위 밖 (전용 도구나 외부 서비스 필요)
+- **원칙 예외**: 속도 테스트는 사용자가 버튼을 누를 때만 macOS 내장 `networkQuality` 로 Apple 서버와 통신함. 그 외 외부 통신 없음 유지
+
+## 15. 영상 편집 캐시 — 2026-11-06 추가
+
+- 카테고리 `media_cache` "영상 편집 캐시", **B 등급(휴지통)** — **내 결정**: 재생성 가능하지만 SmartCrop 결과를 쓰는 프로젝트는 재처리가 오래 걸림
+- 대상: `~/Movies/CapCut/User Data/Cache` 직계 하위 폴더. 앱 실행 중(`com.lemon.lvoverseas`)이면 전체 건너뜀
+- 블랙리스트에 정확한 경로 예외(allowlist) 추가: 위 Cache 폴더만 허용, `~/Movies` 의 다른 영상·CapCut 프로젝트는 계속 차단
+- 발견 경위: 디스크 상세 분석 중 이 Mac 에서 SmartCrop 캐시 194 GB 확인

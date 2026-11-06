@@ -3,6 +3,8 @@ import { api } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { formatRate, recommend, type Recommendation } from "../lib/recommend";
 import type { SystemStats, TraySummary } from "../lib/types";
+import { Icon, type IconName } from "./icons";
+import { DetailPane, type DetailKind } from "./tray/DetailPane";
 
 const STALE_MS = 30 * 60 * 1000;
 const STATS_INTERVAL_MS = 3000;
@@ -19,6 +21,17 @@ export function TrayView() {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [menu, setMenu] = useState(false);
   const [autostart, setAutostart] = useState(false);
+  const [detail, setDetail] = useState<DetailKind | null>(null);
+
+  const selectDetail = async (k: DetailKind) => {
+    if (detail === k) {
+      setDetail(null);
+      await api.traySetExpanded(false).catch(() => {});
+      return;
+    }
+    if (detail === null) await api.traySetExpanded(true).catch(() => {});
+    setDetail(k);
+  };
 
   const refreshSummary = useCallback(async () => {
     const s = await api.traySummary();
@@ -40,6 +53,7 @@ export function TrayView() {
       refreshSummary();
       refreshStats();
       setMenu(false);
+      setDetail(null);
     }).then((u) => unlisteners.push(u));
     api.onBgScan(() => refreshSummary()).then((u) => unlisteners.push(u));
     const timer = setInterval(() => {
@@ -74,6 +88,8 @@ export function TrayView() {
   const memPct = stats && stats.mem_total > 0 ? Math.round((stats.mem_used / stats.mem_total) * 100) : 0;
 
   return (
+    <div className="tray-shell">
+      {detail && <DetailPane kind={detail} />}
     <div className="tray">
       <section>
         <h2>권장사항</h2>
@@ -98,32 +114,21 @@ export function TrayView() {
       <section>
         <h2>Mac 개요</h2>
         <div className="tray-grid">
+          <Tile kind="disk" icon="drive" label="Macintosh HD" active={detail} onSelect={selectDetail}
+            value={stats ? `여유 ${formatBytes(stats.disk.free)}` : "—"} bar={diskPct} />
+          <Tile kind="memory" icon="memory" label="메모리" active={detail} onSelect={selectDetail}
+            value={stats ? `${formatBytes(stats.mem_used)} / ${formatBytes(stats.mem_total)}` : "—"} bar={memPct} />
           <div className="tray-stat">
-            <div className="label">Macintosh HD</div>
-            <div className="value">{stats ? `여유 ${formatBytes(stats.disk.free)}` : "—"}</div>
-            <div className="bar"><span style={{ width: `${diskPct}%` }} /></div>
-          </div>
-          <div className="tray-stat">
-            <div className="label">메모리</div>
-            <div className="value">{stats ? `${formatBytes(stats.mem_used)} / ${formatBytes(stats.mem_total)}` : "—"}</div>
-            <div className="bar"><span style={{ width: `${memPct}%` }} /></div>
-          </div>
-          <div className="tray-stat">
-            <div className="label">CPU</div>
+            <div className="label"><Icon name="cpu" size={14} /> CPU</div>
             <div className="value">{stats ? `부하 ${Math.round(stats.cpu_load)}%` : "—"}</div>
+            {stats?.cpu_temp != null && <div className="sub temp">{Math.round(stats.cpu_temp)}°C</div>}
           </div>
           {stats?.battery && (
-            <div className="tray-stat">
-              <div className="label">배터리</div>
-              <div className="value">{stats.battery.percent}%</div>
-              <div className="sub">{batteryLabel(stats.battery)}</div>
-            </div>
+            <Tile kind="battery" icon="battery" label="배터리" active={detail} onSelect={selectDetail}
+              value={`${stats.battery.percent}%`} sub={batteryLabel(stats.battery)} />
           )}
-          <div className="tray-stat">
-            <div className="label">네트워크</div>
-            <div className="value">↑ {stats ? formatRate(stats.net_up_bps) : "—"}</div>
-            <div className="sub">↓ {stats ? formatRate(stats.net_down_bps) : "—"}</div>
-          </div>
+          <Tile kind="network" icon="wifi" label="네트워크" active={detail} onSelect={selectDetail}
+            value={`↑ ${stats ? formatRate(stats.net_up_bps) : "—"}`} sub={`↓ ${stats ? formatRate(stats.net_down_bps) : "—"}`} />
         </div>
       </section>
 
@@ -153,5 +158,30 @@ export function TrayView() {
         )}
       </footer>
     </div>
+    </div>
   );
 }
+
+interface TileProps {
+  kind: DetailKind;
+  icon: IconName;
+  label: string;
+  value: string;
+  sub?: string;
+  bar?: number;
+  active: DetailKind | null;
+  onSelect(k: DetailKind): void;
+}
+
+function Tile({ kind, icon, label, value, sub, bar, active, onSelect }: TileProps) {
+  const on = active === kind;
+  return (
+    <button type="button" className={`tray-stat tile ${on ? "on" : ""}`} aria-pressed={on} onClick={() => onSelect(kind)}>
+      <div className="label"><Icon name={icon} size={14} /> {label}</div>
+      <div className="value">{value}</div>
+      {sub && <div className="sub">{sub}</div>}
+      {bar !== undefined && <div className="bar"><span style={{ width: `${bar}%` }} /></div>}
+    </button>
+  );
+}
+

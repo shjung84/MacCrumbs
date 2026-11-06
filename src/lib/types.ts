@@ -74,6 +74,7 @@ export interface SystemStats {
   battery: Battery | null;
   net_up_bps: number;
   net_down_bps: number;
+  cpu_temp: number | null;
 }
 
 export interface TraySummary {
@@ -83,4 +84,68 @@ export interface TraySummary {
   cleanable_bytes: number;
   permission_denied: number;
   scanning: boolean;
+}
+
+export interface AppMem {
+  name: string;
+  app_path: string | null;
+  bundle_id: string | null;
+  bytes: number;
+  pids: number[];
+}
+
+export interface MemoryDetail {
+  breakdown: { total: number; available: number; active: number; wired: number; compressed: number };
+  pressure_pct: number | null;
+  swap_used: number;
+  swap_total: number;
+  top_apps: AppMem[];
+}
+
+export interface BatteryDetail {
+  status: Battery | null;
+  health: { cycle_count: number; design_cycles: number; health_pct: number; temperature_c: number | null } | null;
+}
+
+export interface DiskBreakdown {
+  video: number;
+  apps: number;
+  images: number;
+  documents: number;
+  audio: number;
+  other: number;
+  computed_at: number;
+}
+
+export interface DiskDetail {
+  total: number;
+  free: number;
+  breakdown: DiskBreakdown | null;
+  computing: boolean;
+  smart_ok: boolean | null;
+  temperature_c: number | null;
+  trash_bytes: number | null;
+}
+
+export interface WifiInfo {
+  ssid: string | null;
+  security: string;
+  open: boolean;
+  phy_mode: string | null;
+}
+
+export interface NetworkDetail {
+  rx_total: number;
+  tx_total: number;
+  up_bps: number;
+  down_bps: number;
+  history: [number, number][];
+  wifi: WifiInfo | null;
+}
+
+export interface SpeedResult {
+  down_bps: number;
+  up_bps: number;
+  rpm: number | null;
+  base_rtt_ms: number | null;
 }

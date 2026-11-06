@@ -89,6 +89,7 @@ pub struct SystemStats {
     pub battery: Option<Battery>,
     pub net_up_bps: u64,
     pub net_down_bps: u64,
+    pub cpu_temp: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

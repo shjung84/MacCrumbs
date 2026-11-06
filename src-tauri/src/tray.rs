@@ -20,6 +20,30 @@ pub fn popover_position(screen_x: f64, screen_y: f64, screen_w: f64, menubar_h: 
     (screen_x + screen_w - win_w - EDGE_MARGIN, screen_y + menubar_h + EDGE_MARGIN / 2.0)
 }
 
+pub const COLLAPSED_W: f64 = 360.0;
+pub const EXPANDED_W: f64 = 800.0;
+
+/// 오른쪽 끝을 고정한 채 폭을 바꿀 때의 새 x
+pub fn resized_x(cur_x: f64, cur_w: f64, new_w: f64) -> f64 {
+    cur_x + cur_w - new_w
+}
+
+/// 팝오버 폭 변경. 오른쪽 끝 고정
+pub fn set_expanded(app: &AppHandle, expanded: bool) {
+    let Some(win) = app.get_webview_window(TRAY_WINDOW) else { return };
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) else { return };
+    let pos = pos.to_logical::<f64>(scale);
+    let size = size.to_logical::<f64>(scale);
+    let new_w = if expanded { EXPANDED_W } else { COLLAPSED_W };
+    if (size.width - new_w).abs() < 1.0 {
+        return;
+    }
+    let x = resized_x(pos.x, size.width, new_w);
+    let _ = win.set_size(tauri::LogicalSize::new(new_w, size.height));
+    let _ = win.set_position(LogicalPosition::new(x, pos.y));
+}
+
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(TRAY_WINDOW) {
         let _ = w.hide();
@@ -40,7 +64,8 @@ fn toggle_popover(app: &AppHandle, rect: tauri::Rect) {
     let scale = win.scale_factor().unwrap_or(1.0);
     let icon = rect.position.to_logical::<f64>(scale);
     let menubar_h = rect.size.to_logical::<f64>(scale).height;
-    let width = win.inner_size().map(|s| s.to_logical::<f64>(scale).width).unwrap_or(360.0);
+    let _ = win.set_size(tauri::LogicalSize::new(COLLAPSED_W, 560.0));
+    let width = COLLAPSED_W;
     // 아이콘이 있는 모니터 기준. 못 찾으면 아이콘 위치를 화면 오른쪽 끝으로 간주
     let (sx, sy, sw) = win
         .available_monitors()
@@ -117,6 +142,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         w.on_window_event(move |e| {
             if let WindowEvent::Focused(false) = e {
                 let _ = wc.hide();
+                let _ = wc.set_size(tauri::LogicalSize::new(COLLAPSED_W, 560.0));
             }
         });
     }
@@ -136,6 +162,12 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resize_keeps_right_edge() {
+        assert_eq!(resized_x(1072.0, 360.0, 800.0), 632.0);
+        assert_eq!(resized_x(632.0, 800.0, 360.0), 1072.0);
+    }
 
     #[test]
     fn popover_sticks_to_screen_right_below_menubar() {
