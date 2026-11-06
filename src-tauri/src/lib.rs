@@ -1,3 +1,4 @@
+pub mod apps;
 pub mod categories;
 pub mod cleaner;
 pub mod commands;
@@ -23,6 +24,7 @@ pub fn run() {
         .manage(AppState::default())
         .manage(stats::StatsState::new())
         .manage(DetailsCache::default())
+        .manage(AppsState::default())
         .setup(|app| {
             tray::setup(app.handle())?;
             ensure_disk_breakdown(app.handle());
@@ -50,7 +52,11 @@ pub fn run() {
             network_detail,
             speed_test,
             quit_app_bundle,
-            tray_set_expanded
+            tray_set_expanded,
+            apps_list,
+            app_related,
+            uninstall_app,
+            uninstall_app_with_finder
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

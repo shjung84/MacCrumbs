@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { api } from "./lib/api";
 import { isAllSelected, isCategoryChecked, selectionReducer, toSelections, totals } from "./lib/selection";
 import type { CleanResult, DiskUsage, ScanProgress, ScanResult } from "./lib/types";
+import { AppsView } from "./components/AppsView";
 import { BusyOverlay, type BusyPhase } from "./components/BusyOverlay";
 import { CategoryDetail } from "./components/CategoryDetail";
 import { CategoryList, type SortKey } from "./components/CategoryList";
@@ -26,6 +27,7 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [selection, dispatch] = useReducer(selectionReducer, {});
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<"dashboard" | "apps">("dashboard");
   const [sort, setSort] = useState<SortKey>("size");
   const [modal, setModal] = useState(false);
   const [busy, setBusy] = useState<{ phase: BusyPhase; done: number; total: number; bytes: number } | null>(null);
@@ -124,8 +126,10 @@ export default function App() {
         categories={categories}
         scanning={scanning}
         selectedId={outcome ? null : selectedId}
-        onHome={() => { setSelectedId(null); setOutcome(null); }}
-        onSelect={(id) => { setSelectedId(id); setOutcome(null); }}
+        appsActive={view === "apps"}
+        onHome={() => { setSelectedId(null); setOutcome(null); setView("dashboard"); }}
+        onSelect={(id) => { setSelectedId(id); setOutcome(null); setView("dashboard"); }}
+        onApps={() => { setOutcome(null); setView("apps"); }}
       />
       <div className="main">
         <TopBar
@@ -139,7 +143,11 @@ export default function App() {
           onOpenHistory={() => api.openHistoryFolder()}
           onOpenFDA={() => api.openFullDiskAccessSettings()}
         />
-        {outcome ? (
+        {view === "apps" ? (
+          <div className="main-scroll">
+            <AppsView onShowLeftovers={() => { setView("dashboard"); setSelectedId("app_leftovers"); }} />
+          </div>
+        ) : outcome ? (
           <div className="main-scroll">
             <ResultView
               result={outcome.clean}

@@ -230,3 +230,15 @@ autostart_get() -> bool, autostart_set(enabled: bool)
 - 대상: `~/Movies/CapCut/User Data/Cache` 직계 하위 폴더. 앱 실행 중(`com.lemon.lvoverseas`)이면 전체 건너뜀
 - 블랙리스트에 정확한 경로 예외(allowlist) 추가: 위 Cache 폴더만 허용, `~/Movies` 의 다른 영상·CapCut 프로젝트는 계속 차단
 - 발견 경위: 디스크 상세 분석 중 이 Mac 에서 SmartCrop 캐시 194 GB 확인
+
+## 16. 응용 프로그램 삭제 — 2026-11-06 추가
+
+**의도**: 설치된 앱을 크기·마지막 사용일·출처·제작사로 보고, 앱과 관련 파일을 한 번에 휴지통으로 옮김.
+
+- **대상**: `/Applications` 하위 4단계, `~/Applications` 하위 3단계의 `.app` (번들 안으로는 내려가지 않음). CleanMac 자신 제외. `/System/Applications` 는 macOS 보호라 제외
+- **수집 항목**: 이름·번들 ID·버전·크기·마지막 사용일(Spotlight `kMDItemLastUsedDate`)·App Store 여부(`Contents/_MASReceipt`)·제작사/팀 ID(`codesign -dv` 의 Developer ID)·서명 상태(서명됨/임시 서명/서명 없음)·관리자 필요 여부(앱 폴더 쓰기 권한)·아이콘(`.icns` → 64px PNG data URL)·실행 중 여부
+- 수집은 백그라운드 1회 후 캐시, 다시 스캔 시 갱신. 진행 이벤트 `apps:progress`
+- **필터**: 모든 앱 / 사용 안 함(90일 이상 미사용 또는 기록 없음) / 확인 필요(서명 없음·임시 서명) / App Store / 기타 / 제작사별. "불필요한 파일" 은 기존 `app_leftovers` 카테고리로 연결 — **내 결정**
+- **관련 파일**: `~/Library` 의 Containers, Group Containers(같은 팀의 다른 앱이 없을 때만), Application Support(번들 ID·앱 이름), Caches, Preferences(`<id>.plist`, `<id>.*.plist`), Saved Application State, HTTPStorages, WebKit, Logs(앱 이름), LaunchAgents(`<id>*`), Application Scripts, Cookies. 시스템 영역(`/Library/LaunchDaemons`, `/Library/LaunchAgents`, `/Library/PrivilegedHelperTools`, `/Library/Application Support/<이름>`) 은 **표시만**, 자동 삭제 안 함
+- **삭제**: 마지막 수집 결과에 있는 앱과 그 앱의 관련 파일 목록에 있는 경로만 허용. 실행 중이면 종료 요청 후 최대 5초 대기, 그래도 실행 중이면 건너뜀. 전부 휴지통(NSFileManager). 권한 부족으로 실패한 앱은 "관리자 권한 필요" 로 보고하고, 사용자가 누르면 Finder 를 통해 휴지통으로 옮김(macOS 가 관리자 암호를 물음) — **내 결정**
+- 삭제 이력은 기존 jsonl 이력에 category `app_uninstall` 로 기록

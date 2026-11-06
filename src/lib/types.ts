@@ -149,3 +149,43 @@ export interface SpeedResult {
   rpm: number | null;
   base_rtt_ms: number | null;
 }
+
+export type SignState = "signed" | "adhoc" | "unsigned";
+
+export interface AppInfo {
+  path: string;
+  name: string;
+  alt_names: string[];
+  bundle_id: string;
+  version: string | null;
+  bytes: number;
+  last_used: number | null;
+  app_store: boolean;
+  vendor: string | null;
+  team_id: string | null;
+  sign: SignState;
+  needs_admin: boolean;
+  running: boolean;
+  icon: string | null;
+}
+
+export interface RelatedFile {
+  path: string;
+  bytes: number;
+  system: boolean;
+}
+
+export interface AppsList {
+  apps: AppInfo[];
+  computing: boolean;
+  done: number;
+  total: number;
+}
+
+export interface UninstallResult {
+  app_removed: boolean;
+  trashed_bytes: number;
+  failed: Failure[];
+  needs_admin: boolean;
+  still_running: boolean;
+}

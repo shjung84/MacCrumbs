@@ -250,6 +250,125 @@ pub fn tray_set_expanded(app: AppHandle, expanded: bool) {
     crate::tray::set_expanded(&app, expanded);
 }
 
+#[derive(Default)]
+pub struct AppsState {
+    pub apps: Mutex<Option<Vec<crate::apps::AppInfo>>>,
+    pub computing: AtomicBool,
+    pub progress: Mutex<(usize, usize)>,
+    pub related: Mutex<std::collections::HashMap<String, Vec<crate::apps::RelatedFile>>>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct AppsList {
+    pub apps: Vec<crate::apps::AppInfo>,
+    pub computing: bool,
+    pub done: usize,
+    pub total: usize,
+}
+
+fn start_apps_scan(app: &AppHandle) {
+    let st = app.state::<AppsState>();
+    if st.computing.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let list = crate::apps::collect_apps(&home_dir(), &mut |d, t| {
+            *app.state::<AppsState>().progress.lock().unwrap() = (d, t);
+            let _ = app.emit("apps:progress", (d, t));
+        });
+        let st = app.state::<AppsState>();
+        *st.apps.lock().unwrap() = Some(list);
+        st.related.lock().unwrap().clear();
+        st.computing.store(false, Ordering::SeqCst);
+        let _ = app.emit("apps:done", ());
+    });
+}
+
+#[tauri::command]
+pub fn apps_list(app: AppHandle, refresh: bool) -> AppsList {
+    let st = app.state::<AppsState>();
+    if refresh || st.apps.lock().unwrap().is_none() {
+        start_apps_scan(&app);
+    }
+    let (done, total) = *st.progress.lock().unwrap();
+    AppsList {
+        apps: st.apps.lock().unwrap().clone().unwrap_or_default(),
+        computing: st.computing.load(Ordering::SeqCst),
+        done,
+        total,
+    }
+}
+
+#[tauri::command]
+pub async fn app_related(app: AppHandle, path: String) -> Result<Vec<crate::apps::RelatedFile>, String> {
+    let (info, shared) = {
+        let st = app.state::<AppsState>();
+        let g = st.apps.lock().unwrap();
+        let list = g.as_ref().ok_or("앱 목록이 아직 없음")?;
+        let info = list.iter().find(|a| a.path == path).cloned().ok_or("목록에 없는 앱")?;
+        let shared = crate::apps::team_shared(list, &info);
+        (info, shared)
+    };
+    let files = tauri::async_runtime::spawn_blocking(move || {
+        let names: Vec<&str> = info.alt_names.iter().map(String::as_str).collect();
+        crate::apps::related_files(&home_dir(), &info.bundle_id, &names, info.team_id.as_deref(), shared)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    app.state::<AppsState>().related.lock().unwrap().insert(path, files.clone());
+    Ok(files)
+}
+
+#[tauri::command]
+pub async fn uninstall_app(app: AppHandle, path: String, files: Vec<String>) -> Result<crate::apps::UninstallResult, String> {
+    let (info, chosen) = {
+        let st = app.state::<AppsState>();
+        let apps_g = st.apps.lock().unwrap();
+        let list = apps_g.as_ref().ok_or("앱 목록이 아직 없음")?;
+        let rel_g = st.related.lock().unwrap();
+        let related = rel_g.get(&path).cloned().unwrap_or_default();
+        let app_paths: Vec<String> = list.iter().map(|a| a.path.clone()).collect();
+        let rel_paths: Vec<String> = related.iter().map(|f| f.path.clone()).collect();
+        let sys_paths: Vec<String> = related.iter().filter(|f| f.system).map(|f| f.path.clone()).collect();
+        crate::apps::validate_uninstall_files(&app_paths, &rel_paths, &sys_paths, &path, &files)?;
+        let info = list.iter().find(|a| a.path == path).cloned().unwrap();
+        let chosen: Vec<_> = related.into_iter().filter(|f| files.contains(&f.path)).collect();
+        (info, chosen)
+    };
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let r = tauri::async_runtime::spawn_blocking(move || crate::apps::uninstall(&info, &chosen, &data_dir))
+        .await
+        .map_err(|e| e.to_string())?;
+    if r.app_removed {
+        let st = app.state::<AppsState>();
+        if let Some(list) = st.apps.lock().unwrap().as_mut() {
+            list.retain(|a| a.path != path);
+        }
+        st.related.lock().unwrap().remove(&path);
+    }
+    Ok(r)
+}
+
+/// 권한 부족으로 실패한 앱을 Finder 로 휴지통 이동 (관리자 암호 창)
+#[tauri::command]
+pub async fn uninstall_app_with_finder(app: AppHandle, path: String) -> Result<(), String> {
+    {
+        let st = app.state::<AppsState>();
+        let g = st.apps.lock().unwrap();
+        if !g.as_ref().map(|l| l.iter().any(|a| a.path == path)).unwrap_or(false) {
+            return Err("목록에 없는 앱".into());
+        }
+    }
+    let p = path.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::apps::trash_with_finder(&p)).await.map_err(|e| e.to_string())??;
+    let st = app.state::<AppsState>();
+    if let Some(list) = st.apps.lock().unwrap().as_mut() {
+        list.retain(|a| a.path != path);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn show_main_window(app: AppHandle) {
     crate::tray::show_main(&app);
