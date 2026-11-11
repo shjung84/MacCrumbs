@@ -17,8 +17,8 @@ impl Default for LargeFiles {
 impl Category for LargeFiles {
     fn id(&self) -> &'static str { "large_files" }
     fn name(&self) -> &'static str { "대용량 파일" }
-    fn grade(&self) -> Grade { Grade::C }
-    fn method(&self) -> Method { Method::None }
+    fn grade(&self) -> Grade { Grade::B }
+    fn method(&self) -> Method { Method::Trash }
 
     fn scan(&self, ctx: &ScanCtx) -> CategoryResult {
         let mut result = empty_result(self);
@@ -40,11 +40,12 @@ impl Category for LargeFiles {
                 continue;
             }
             result.total_bytes += m.len();
+            let app_data = e.path().starts_with(ctx.home.join("Library")) || e.path().starts_with(ctx.home.join(".android"));
             result.items.push(Item {
                 path: e.path().to_string_lossy().into_owned(),
                 bytes: m.len(),
                 modified: mtime(e.path()).map(to_unix),
-                note: None,
+                note: app_data.then(|| "앱 데이터".to_string()),
                 bundle: None,
             });
         }
@@ -69,7 +70,18 @@ mod tests {
         let names: Vec<&str> = r.items.iter().map(|i| i.path.rsplit('/').next().unwrap()).collect();
         assert_eq!(names, vec!["b", "a"]);
         assert_eq!(r.total_bytes, 450);
-        assert_eq!(r.grade, Grade::C);
-        assert_eq!(r.method, Method::None);
+        assert_eq!(r.grade, Grade::B);
+        assert_eq!(r.method, Method::Trash);
+    }
+
+    #[test]
+    fn marks_library_files_as_app_data() {
+        let d = tempfile::tempdir().unwrap();
+        write(&d.path().join("Library/Application Support/X/disk.img"), 200);
+        write(&d.path().join("Downloads/clip.mov"), 200);
+        let r = LargeFiles { threshold: 100 }.scan(&ctx_for(&d));
+        let note = |name: &str| r.items.iter().find(|i| i.path.ends_with(name)).unwrap().note.clone();
+        assert_eq!(note("disk.img").as_deref(), Some("앱 데이터"));
+        assert_eq!(note("clip.mov"), None);
     }
 }

@@ -18,7 +18,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
   old_downloads: { icon: "download", description: "다운로드 폴더에서 90일 넘게 손대지 않은 항목" },
   app_leftovers: { icon: "box", description: "삭제된 앱이 남긴 설정·컨테이너. 같은 회사 앱이 남아 있으면 잡지 않음" },
   launch_agents: { icon: "sparkles", description: "실행 파일이 사라져 동작하지 않는 로그인 시작 항목" },
-  large_files: { icon: "layers", description: "1 GB 이상 파일. 보기 전용이라 Finder 에서 직접 확인" },
+  large_files: { icon: "layers", description: "1 GB 이상 파일. 골라서 휴지통으로 이동. 전체 선택엔 포함 안 됨" },
 };
 
 export const metaOf = (id: string): CategoryMeta => CATEGORY_META[id] ?? { icon: "file", description: "" };

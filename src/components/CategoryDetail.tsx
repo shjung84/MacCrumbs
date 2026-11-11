@@ -14,6 +14,7 @@ export interface CategoryDetailProps {
   onToggleItem(path: string): void;
   onReveal(path: string): void;
   onOpenFDA(): void;
+  onBack?(): void;
 }
 
 const shortPath = (p: string) => p.replace(/^\/Users\/[^/]+/, "~");
@@ -35,9 +36,15 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
   const meta = metaOf(c.id);
   const rows = c.items.slice(0, limit);
   const hasCheck = c.grade !== "C";
+  const showReveal = c.grade === "C" || c.id === "large_files";
 
   return (
     <div className="card detail">
+      {h.onBack && (
+        <div className="detail-nav">
+          <button className="back-btn" onClick={h.onBack}><Icon name="chevron" size={14} className="back-chevron" /> 개요</button>
+        </div>
+      )}
       <div className="detail-head">
         <div className="detail-icon"><Icon name={meta.icon} size={24} /></div>
         <div className="detail-title">
@@ -88,7 +95,7 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
                 <th>경로</th>
                 <th style={{ textAlign: "right" }}>용량 ↓</th>
                 <th>수정일</th>
-                {c.grade === "C" && <th />}
+                {showReveal && <th />}
               </tr>
             </thead>
             <tbody>
@@ -111,7 +118,7 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
                   </td>
                   <td className="num">{formatBytes(it.bytes)}</td>
                   <td className="date">{fmtDate(it.modified)}</td>
-                  {c.grade === "C" && (
+                  {showReveal && (
                     <td><button className="ghost" onClick={() => h.onReveal(it.path)}>Finder 에서 보기</button></td>
                   )}
                 </tr>

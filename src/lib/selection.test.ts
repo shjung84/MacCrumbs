@@ -76,6 +76,15 @@ describe("selectionReducer", () => {
     expect(isAllSelected({}, [C])).toBe(false);
   });
 
+  test("large_files is excluded from selectAll but can be picked by hand", () => {
+    const L = cat("large_files", "B", "trash", [item("/big/1", 5000)]);
+    let s = selectionReducer({}, { type: "selectAll", categories: [A, B, L] });
+    expect(isCategoryChecked(s, L)).toBe("none");
+    expect(isAllSelected(s, [A, B, L])).toBe(true);
+    s = selectionReducer(s, { type: "toggleItem", category: L, path: "/big/1" });
+    expect(isCategoryChecked(s, L)).toBe("all");
+  });
+
   test("reconcile drops paths no longer present", () => {
     let s = selectionReducer({}, { type: "toggleCategory", category: A });
     const A2 = cat("user_cache", "A", "rm", [item("/c/x", 10)]);

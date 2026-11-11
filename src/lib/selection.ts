@@ -12,6 +12,10 @@ export type SelectionAction =
 
 const allPaths = (c: CategoryResult) => new Set(c.items.map((i) => i.path));
 
+// 전체 선택에서 제외. 직접 골라야만 선택
+export const MANUAL_ONLY = new Set(["large_files"]);
+const bulkSelectable = (c: CategoryResult) => c.grade !== "C" && c.items.length > 0 && !MANUAL_ONLY.has(c.id);
+
 function withCategory(s: SelectionState, id: string, paths: Set<string>): SelectionState {
   const next = { ...s };
   if (paths.size === 0) delete next[id];
@@ -45,7 +49,7 @@ export function selectionReducer(s: SelectionState, a: SelectionAction): Selecti
     case "selectAll": {
       let next = s;
       for (const c of a.categories) {
-        if (c.grade !== "C" && c.items.length > 0) next = withCategory(next, c.id, allPaths(c));
+        if (bulkSelectable(c)) next = withCategory(next, c.id, allPaths(c));
       }
       return next;
     }
@@ -73,7 +77,7 @@ export function isCategoryChecked(s: SelectionState, c: CategoryResult): "all" |
 
 // A·B 전부 선택됐는지 (선택 가능한 항목이 하나도 없으면 false)
 export function isAllSelected(s: SelectionState, categories: CategoryResult[]): boolean {
-  const selectable = categories.filter((c) => c.grade !== "C" && c.items.length > 0);
+  const selectable = categories.filter(bulkSelectable);
   if (selectable.length === 0) return false;
   return selectable.every((c) => isCategoryChecked(s, c) === "all");
 }

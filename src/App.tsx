@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { api } from "./lib/api";
 import { isAllSelected, isCategoryChecked, selectionReducer, toSelections, totals } from "./lib/selection";
-import type { CleanResult, DiskUsage, ScanProgress, ScanResult } from "./lib/types";
+import type { CleanResult, DiskUsage, ScanProgress, ScanResult, SystemStats } from "./lib/types";
+import { ActionBar } from "./components/ActionBar";
 import { AppsView } from "./components/AppsView";
 import { BusyOverlay, type BusyPhase } from "./components/BusyOverlay";
 import { CategoryDetail } from "./components/CategoryDetail";
-import { CategoryList, type SortKey } from "./components/CategoryList";
+import { CategoryGrid } from "./components/CategoryGrid";
+import type { SortKey } from "./components/CategoryList";
 import { ConfirmModal } from "./components/ConfirmModal";
-import { DiskCard } from "./components/DiskCard";
+import { DashboardPanels } from "./components/DashboardPanels";
 import { ResultView } from "./components/ResultView";
 import { Sidebar } from "./components/Sidebar";
 import { SummaryCards } from "./components/SummaryCards";
@@ -15,6 +17,7 @@ import { TopBar } from "./components/TopBar";
 
 type Progress = Record<string, ScanProgress["status"]>;
 const SCAN_TOTAL = 13;
+const STATS_INTERVAL_MS = 5000;
 interface Outcome {
   clean: CleanResult;
   before: DiskUsage;
@@ -35,6 +38,7 @@ export default function App() {
   const [disk, setDisk] = useState<DiskUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [autostart, setAutostart] = useState(false);
+  const [stats, setStats] = useState<SystemStats | null>(null);
 
   const categories = scan?.categories ?? [];
 
@@ -70,6 +74,13 @@ export default function App() {
       unlisten?.();
     };
   }, [runScan, refreshDisk]);
+
+  useEffect(() => {
+    const tick = () => api.systemStats().then(setStats).catch(() => {});
+    tick();
+    const id = window.setInterval(tick, STATS_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   const sums = useMemo(() => totals(selection, categories), [selection, categories]);
   const cleanable = useMemo(() => {
@@ -157,46 +168,57 @@ export default function App() {
               onClose={() => setOutcome(null)}
             />
           </div>
+        ) : selectedCategory ? (
+          <div className="main-scroll">
+            {error && <div className="error-banner">{error}</div>}
+            <CategoryDetail
+              category={selectedCategory}
+              loading={scanning && progress[selectedCategory.id] !== "done"}
+              checked={isCategoryChecked(selection, selectedCategory)}
+              selected={selection[selectedCategory.id] ?? new Set()}
+              onToggleCategory={() => dispatch({ type: "toggleCategory", category: selectedCategory })}
+              onToggleItem={(path) => dispatch({ type: "toggleItem", category: selectedCategory, path })}
+              onReveal={(path) => api.revealInFinder(path)}
+              onOpenFDA={() => api.openFullDiskAccessSettings()}
+              onBack={() => setSelectedId(null)}
+            />
+          </div>
         ) : (
           <div className="main-scroll">
             {error && <div className="error-banner">{error}</div>}
-            <DiskCard disk={disk} />
             <SummaryCards
               cleanableBytes={cleanable.bytes}
               categoryCount={cleanable.categoryCount}
               fileCount={cleanable.fileCount}
-              selectedCount={sums.count}
               scanning={scanning || busy !== null}
-              onClean={() => setModal(true)}
+              stats={stats}
             />
-            <div className="panels">
-              <CategoryList
-                categories={categories}
-                progress={progress}
-                scanning={scanning}
-                checked={(c) => isCategoryChecked(selection, c)}
-                allSelected={isAllSelected(selection, categories)}
-                selectedId={selectedId}
-                sort={sort}
-                onSort={setSort}
-                onToggleAll={() =>
-                  dispatch(isAllSelected(selection, categories) ? { type: "clear" } : { type: "selectAll", categories })
-                }
-                onToggle={(c) => dispatch({ type: "toggleCategory", category: c })}
-                onSelect={setSelectedId}
-              />
-              <CategoryDetail
-                category={selectedCategory}
-                loading={scanning && !!selectedCategory && progress[selectedCategory.id] !== "done"}
-                checked={selectedCategory ? isCategoryChecked(selection, selectedCategory) : "none"}
-                selected={selectedCategory ? (selection[selectedCategory.id] ?? new Set()) : new Set()}
-                onToggleCategory={() => selectedCategory && dispatch({ type: "toggleCategory", category: selectedCategory })}
-                onToggleItem={(path) => selectedCategory && dispatch({ type: "toggleItem", category: selectedCategory, path })}
-                onReveal={(path) => api.revealInFinder(path)}
-                onOpenFDA={() => api.openFullDiskAccessSettings()}
-              />
-            </div>
+            <DashboardPanels refreshKey={disk} />
+            <CategoryGrid
+              categories={categories}
+              progress={progress}
+              scanning={scanning}
+              checked={(c) => isCategoryChecked(selection, c)}
+              allSelected={isAllSelected(selection, categories)}
+              sort={sort}
+              onSort={setSort}
+              onToggleAll={() =>
+                dispatch(isAllSelected(selection, categories) ? { type: "clear" } : { type: "selectAll", categories })
+              }
+              onToggle={(c) => dispatch({ type: "toggleCategory", category: c })}
+              onSelect={setSelectedId}
+            />
           </div>
+        )}
+        {view !== "apps" && !outcome && (
+          <ActionBar
+            count={sums.count}
+            rmBytes={sums.rm}
+            trashBytes={sums.trash}
+            disabled={scanning || busy !== null}
+            onClear={() => dispatch({ type: "clear" })}
+            onClean={() => setModal(true)}
+          />
         )}
         {busy && <BusyOverlay phase={busy.phase} done={busy.done} total={busy.total} bytes={busy.bytes} />}
       </div>

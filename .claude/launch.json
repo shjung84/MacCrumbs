@@ -1,6 +1,24 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "tauri-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "tauri", "dev"], "port": 1420 }
+    {
+      "name": "tauri-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "tauri",
+        "dev"
+      ],
+      "port": 1420
+    },
+    {
+      "name": "vite",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 1420
+    }
   ]
 }
