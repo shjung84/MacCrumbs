@@ -36,7 +36,6 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
   const meta = metaOf(c.id);
   const rows = c.items.slice(0, limit);
   const hasCheck = c.grade !== "C";
-  const showReveal = c.grade === "C" || c.id === "large_files";
 
   return (
     <div className="card detail">
@@ -95,7 +94,7 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
                 <th>경로</th>
                 <th style={{ textAlign: "right" }}>용량 ↓</th>
                 <th>수정일</th>
-                {showReveal && <th />}
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -118,9 +117,7 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
                   </td>
                   <td className="num">{formatBytes(it.bytes)}</td>
                   <td className="date">{fmtDate(it.modified)}</td>
-                  {showReveal && (
-                    <td><button className="ghost" onClick={() => h.onReveal(it.path)}>Finder 에서 보기</button></td>
-                  )}
+                  <td><button className="ghost" onClick={() => h.onReveal(it.path)}>Finder 에서 보기</button></td>
                 </tr>
               ))}
             </tbody>

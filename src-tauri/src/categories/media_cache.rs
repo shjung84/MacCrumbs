@@ -20,13 +20,11 @@ impl Category for MediaCache {
             if !root.exists() {
                 continue;
             }
-            if is_running(bundle, &ctx.running) {
-                result.skipped_running.push(root.to_string_lossy().into_owned());
-                continue;
-            }
+            // 실행 중에도 목록엔 표시. 실제 삭제는 cleaner 가 실행 중 번들 건너뜀
+            let note = if is_running(bundle, &ctx.running) { format!("{app} 실행 중 · 종료 후 정리") } else { app.to_string() };
             for child in children(&root, &mut result) {
                 if let Some(mut item) = item_for(&child, ctx, &mut result) {
-                    item.note = Some(app.to_string());
+                    item.note = Some(note.clone());
                     item.bundle = Some(bundle.to_string());
                     push_item(&mut result, item);
                 }
@@ -59,15 +57,17 @@ mod tests {
     }
 
     #[test]
-    fn running_capcut_is_skipped() {
+    fn running_capcut_still_lists_items_with_note() {
         let d = tempfile::tempdir().unwrap();
         write(&d.path().join("Movies/CapCut/User Data/Cache/SmartCrop/a.mp4"), 100);
         let mut ctx = ctx_for(&d);
         ctx.running.insert("com.lemon.lvoverseas".into());
         let r = MediaCache.scan(&ctx);
-        assert!(r.items.is_empty());
-        assert_eq!(r.skipped_running.len(), 1);
-        assert_eq!(r.total_bytes, 0);
+        assert_eq!(r.items.len(), 1);
+        assert_eq!(r.total_bytes, 100);
+        assert!(r.skipped_running.is_empty());
+        assert_eq!(r.items[0].note.as_deref(), Some("CapCut 실행 중 · 종료 후 정리"));
+        assert_eq!(r.items[0].bundle.as_deref(), Some("com.lemon.lvoverseas"));
     }
 
     #[test]
