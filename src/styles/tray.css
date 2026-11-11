@@ -126,6 +126,10 @@ button.tray-stat.tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 
 .warn { color: var(--grade-b); }
 .bad { color: var(--danger); }
 .bar.thin { height: 5px; }
+.other-parts { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.other-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 3px; }
+.other-row span { color: var(--muted); }
+.other-row strong { font-variant-numeric: tabular-nums; }
 .dnote { margin: -4px 0 0; color: var(--muted); font-size: 11px; }
 .warn-text { color: var(--grade-b) !important; }
 

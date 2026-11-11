@@ -114,7 +114,13 @@ export interface DiskBreakdown {
   documents: number;
   audio: number;
   other: number;
+  other_parts: OtherPart[];
   computed_at: number;
+}
+
+export interface OtherPart {
+  label: string;
+  bytes: number;
 }
 
 export interface DiskDetail {

@@ -65,10 +65,13 @@ test("disk panel shows computing state then legend", () => {
   expect(screen.getByText("정상")).toBeInTheDocument();
   expect(screen.getByText("40°C")).toBeInTheDocument();
   rerender(
-    <DiskPanel data={{ ...base, computing: false, breakdown: { video: 300e9, apps: 39e9, images: 5e9, documents: 4e9, audio: 1e9, other: 400e9, computed_at: 0 } }} />,
+    <DiskPanel data={{ ...base, computing: false, breakdown: { video: 300e9, apps: 39e9, images: 5e9, documents: 4e9, audio: 1e9, other: 400e9, other_parts: [{ label: "앱 데이터·캐시 (~/Library)", bytes: 300e9 }, { label: "macOS 시스템·스냅샷", bytes: 100e9 }], computed_at: 0 } }} />,
   );
   expect(screen.getByText("동영상")).toBeInTheDocument();
   expect(screen.getByText("응용 프로그램")).toBeInTheDocument();
+  expect(screen.getByText("기타 세부")).toBeInTheDocument();
+  expect(screen.getByText("앱 데이터·캐시 (~/Library)")).toBeInTheDocument();
+  expect(screen.getByText("macOS 시스템·스냅샷")).toBeInTheDocument();
 });
 
 test("network panel warns on open wifi and runs speed test", () => {

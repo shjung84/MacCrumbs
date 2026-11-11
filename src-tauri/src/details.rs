@@ -285,7 +285,15 @@ pub struct DiskBreakdown {
     pub documents: u64,
     pub audio: u64,
     pub other: u64,
+    /// 기타 세부. 큰 순서, 마지막은 측정 못 한 나머지
+    pub other_parts: Vec<OtherPart>,
     pub computed_at: i64,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct OtherPart {
+    pub label: String,
+    pub bytes: u64,
 }
 
 impl DiskBreakdown {
@@ -300,6 +308,7 @@ impl DiskBreakdown {
             documents: parts[3],
             audio: parts[4],
             other: used.saturating_sub(sum),
+            other_parts: Vec::new(),
             computed_at: 0,
         }
     }
@@ -317,7 +326,12 @@ fn spotlight_bytes(home: &std::path::Path, query: &str, seen: &mut std::collecti
         .sum()
 }
 
-pub fn compute_disk_breakdown(home: &std::path::Path, total: u64, free: u64) -> DiskBreakdown {
+/// 파일 종류별 분해. 이미 센 inode 집합도 반환해 기타 세부 계산에서 중복 제외
+pub fn compute_disk_breakdown(
+    home: &std::path::Path,
+    total: u64,
+    free: u64,
+) -> (DiskBreakdown, std::collections::HashSet<(u64, u64)>) {
     let mut seen = std::collections::HashSet::new();
     let video = spotlight_bytes(home, "kMDItemContentTypeTree == 'public.movie'", &mut seen);
     let images = spotlight_bytes(home, "kMDItemContentTypeTree == 'public.image'", &mut seen);
@@ -327,12 +341,83 @@ pub fn compute_disk_breakdown(home: &std::path::Path, total: u64, free: u64) -> 
         "kMDItemContentTypeTree == 'public.composite-content' || kMDItemContentTypeTree == 'public.spreadsheet' || kMDItemContentTypeTree == 'public.presentation'",
         &mut seen,
     );
-    let bl = crate::safety::Blacklist::for_home(std::path::Path::new("/nonexistent-home"));
-    let apps = crate::fsutil::dir_size(std::path::Path::new("/Applications"), &bl).bytes
-        + crate::fsutil::dir_size(&home.join("Applications"), &bl).bytes;
+    let apps_dirs = [std::path::PathBuf::from("/Applications"), home.join("Applications")];
+    let apps: u64 = apps_dirs.iter().map(|d| alloc_bytes(d, &[], &mut seen)).sum();
     let mut d = DiskBreakdown::from_parts(total, free, [video, apps, images, documents, audio]);
     d.computed_at = crate::fsutil::to_unix(std::time::SystemTime::now());
-    d
+    (d, seen)
+}
+
+/// root 아래 파일 실제 블록 합. skip 디렉토리·심볼릭 링크·다른 볼륨·이미 센 inode 제외
+fn alloc_bytes(
+    root: &std::path::Path,
+    skip: &[std::path::PathBuf],
+    seen: &mut std::collections::HashSet<(u64, u64)>,
+) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    let mut sum = 0;
+    let mut it = walkdir::WalkDir::new(root).follow_links(false).same_file_system(true).into_iter();
+    while let Some(entry) = it.next() {
+        let Ok(e) = entry else { continue };
+        let ft = e.file_type();
+        if ft.is_dir() {
+            if skip.iter().any(|s| s == e.path()) {
+                it.skip_current_dir();
+            }
+            continue;
+        }
+        if !ft.is_file() {
+            continue;
+        }
+        if let Ok(m) = e.metadata() {
+            if seen.insert((m.dev(), m.ino())) {
+                sum += m.blocks() * 512;
+            }
+        }
+    }
+    sum
+}
+
+/// 기타를 위치별로 분해. 측정분 합이 기타를 넘으면 기타 한도로 자름
+pub fn split_other(other: u64, measured: Vec<(&str, u64)>) -> Vec<OtherPart> {
+    let mut parts: Vec<OtherPart> = Vec::new();
+    let mut left = other;
+    let mut measured = measured;
+    measured.sort_by(|a, b| b.1.cmp(&a.1));
+    for (label, bytes) in measured {
+        let b = bytes.min(left);
+        left -= b;
+        if b > 0 {
+            parts.push(OtherPart { label: label.to_string(), bytes: b });
+        }
+    }
+    parts.push(OtherPart { label: "macOS 시스템·스냅샷".to_string(), bytes: left });
+    parts
+}
+
+pub fn compute_other_parts(
+    home: &std::path::Path,
+    other: u64,
+    seen: &mut std::collections::HashSet<(u64, u64)>,
+) -> Vec<OtherPart> {
+    use std::path::{Path, PathBuf};
+    let library = home.join("Library");
+    let user_lib = alloc_bytes(&library, &[], seen);
+    let home_rest = alloc_bytes(home, &[library, home.join("Applications")], seen);
+    let shared_lib = alloc_bytes(Path::new("/Library"), &[], seen);
+    let brew: u64 = [PathBuf::from("/opt/homebrew"), PathBuf::from("/usr/local")]
+        .iter()
+        .map(|d| alloc_bytes(d, &[], seen))
+        .sum();
+    split_other(
+        other,
+        vec![
+            ("앱 데이터·캐시 (~/Library)", user_lib),
+            ("홈 폴더의 그 밖 파일", home_rest),
+            ("공용 라이브러리 (/Library)", shared_lib),
+            ("Homebrew·명령줄 도구", brew),
+        ],
+    )
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -580,6 +665,28 @@ Pages occupied by compressor:                 538463.
         assert_eq!(d.other, 490);
         let d2 = DiskBreakdown::from_parts(100, 90, [100, 0, 0, 0, 0]);
         assert_eq!(d2.other, 0);
+    }
+
+    #[test]
+    fn split_other_sorts_caps_and_keeps_remainder() {
+        let p = split_other(100, vec![("a", 20), ("b", 50), ("c", 0)]);
+        let got: Vec<(&str, u64)> = p.iter().map(|x| (x.label.as_str(), x.bytes)).collect();
+        assert_eq!(got, vec![("b", 50), ("a", 20), ("macOS 시스템·스냅샷", 30)]);
+        let p = split_other(60, vec![("a", 50), ("b", 40)]);
+        let got: Vec<u64> = p.iter().map(|x| x.bytes).collect();
+        assert_eq!(got, vec![50, 10, 0]);
+    }
+
+    #[test]
+    fn alloc_bytes_skips_dirs_and_seen_inodes() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("skip")).unwrap();
+        std::fs::write(d.path().join("a"), vec![1u8; 10_000]).unwrap();
+        std::fs::write(d.path().join("skip/b"), vec![1u8; 10_000]).unwrap();
+        let mut seen = std::collections::HashSet::new();
+        let first = alloc_bytes(d.path(), &[d.path().join("skip")], &mut seen);
+        assert!(first >= 10_000 && first < 20_000);
+        assert_eq!(alloc_bytes(d.path(), &[d.path().join("skip")], &mut seen), 0);
     }
 
     #[test]

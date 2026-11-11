@@ -167,8 +167,15 @@ pub fn ensure_disk_breakdown(app: &AppHandle) {
     std::thread::spawn(move || {
         let home = home_dir();
         let du = crate::disk::disk_usage(&home);
-        let d = details::compute_disk_breakdown(&home, du.total, du.free);
+        let (mut d, mut seen) = details::compute_disk_breakdown(&home, du.total, du.free);
         let cache = app.state::<DetailsCache>();
+        let had_parts = cache.disk.lock().unwrap().as_ref().map(|p| p.other_parts.clone());
+        // 이전 세부값 유지한 채 종류별 결과 먼저 반영
+        if let Some(prev) = had_parts {
+            d.other_parts = prev;
+        }
+        *cache.disk.lock().unwrap() = Some(d.clone());
+        d.other_parts = details::compute_other_parts(&home, d.other, &mut seen);
         *cache.disk.lock().unwrap() = Some(d);
         cache.disk_computing.store(false, Ordering::SeqCst);
     });

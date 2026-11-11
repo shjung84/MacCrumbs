@@ -38,7 +38,24 @@ export function DiskPanel({ data }: { data: DiskDetail }) {
           <div className="bar thin"><span style={{ width: `${Math.min(100, (data.trash_bytes / Math.max(data.total - data.free, 1)) * 100 * 20)}%` }} /></div>
         </div>
       )}
-      {b && <p className="dnote">홈 폴더와 응용 프로그램 기준. 기타는 시스템·캐시 등 나머지</p>}
+      {b && b.other > 0 && (
+        <div className="dcard wide">
+          <div className="dcard-head"><span>기타 세부</span><strong>{formatBytes(b.other)}</strong></div>
+          {b.other_parts.length === 0 ? (
+            <p>{data.computing ? "위치별 분석 중…" : "분석 대기 중"}</p>
+          ) : (
+            <ul className="other-parts">
+              {b.other_parts.map((p) => (
+                <li key={p.label}>
+                  <div className="other-row"><span>{p.label}</span><strong>{formatBytes(p.bytes)}</strong></div>
+                  <div className="bar thin"><span style={{ width: `${(p.bytes / b.other) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {b && <p className="dnote">홈 폴더와 응용 프로그램 기준. 기타는 종류로 분류 안 되는 나머지</p>}
     </div>
   );
 }
