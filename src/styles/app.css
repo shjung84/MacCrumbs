@@ -280,18 +280,19 @@ input[type="checkbox"]:disabled { cursor: default; opacity: 0.35; }
 
 /* Dashboard surfaces and native-size illustrations. */
 .layout { background: var(--bg); }
-.sidebar { width: 238px; padding: 20px 14px 16px; gap: 3px; background: var(--sidebar); }
+.sidebar { width: 256px; padding: 20px 14px 16px; gap: 3px; background: var(--sidebar); }
 .brand { padding: 6px 14px 18px; }
 .brand-mark { width: 42px; height: 44px; flex: none; background: transparent; box-shadow: none; }
 .brand-mark img { display: block; width: 52px; height: 52px; max-width: none; }
 .brand-name { font-size: 23px; letter-spacing: -.8px; }
-.nav-item { padding: 5px 12px; gap: 12px; min-height: 30px; font-size: 12px; line-height: 1.2; }
+.nav-item { padding: 5px 10px 5px 12px; gap: 10px; min-height: 30px; font-size: 12px; line-height: 1.2; }
 .nav-item .nav-icon { color: var(--muted); }
 .nav-icon svg { width: 21px; height: 21px; }
 .nav-item.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
 .nav-item.active .nav-icon { color: var(--accent-strong); }
 .nav-item.active .count { background: var(--accent); color: #fff; }
-.nav-item .count { color: var(--muted); background: var(--surface-2); font-weight: 500; }
+.nav-item .count { color: var(--muted); background: var(--surface-2); font-weight: 500; font-size: 11px; padding: 2px 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nav-item .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-section { padding-top: 16px; padding-bottom: 6px; }
 .topbar { padding: 42px 26px 12px; gap: 24px; }
 .topbar h1 { font-size: 26px; letter-spacing: -.8px; }

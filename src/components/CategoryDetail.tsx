@@ -41,7 +41,7 @@ export function CategoryDetail({ category: c, checked, selected, loading = false
     <div className="card detail">
       {h.onBack && (
         <div className="detail-nav">
-          <button className="back-btn" onClick={h.onBack}><Icon name="chevron" size={14} className="back-chevron" /> 개요</button>
+          <button className="back-btn" onClick={h.onBack}><Icon name="chevron" size={14} className="back-chevron" /> 대시보드</button>
         </div>
       )}
       <div className="detail-head">

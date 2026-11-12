@@ -1,5 +1,6 @@
 import type { CategoryResult } from "../lib/types";
 import { metaOf } from "../lib/categoryMeta";
+import { formatBytes } from "../lib/format";
 import { Icon } from "./icons";
 
 export interface SidebarProps {
@@ -21,14 +22,14 @@ export function Sidebar({ categories, scanning, selectedId, appsActive = false, 
       </div>
       <button className={`nav-item ${selectedId === null && !appsActive ? "active" : ""}`} onClick={onHome}>
         <span className="nav-icon"><Icon name="home" /></span>
-        <span className="nav-label">개요</span>
+        <span className="nav-label">대시보드</span>
       </button>
       <div className="nav-section">정리 항목</div>
       {categories.map((c) => (
         <button key={c.id} className={`nav-item ${selectedId === c.id && !appsActive ? "active" : ""}`} onClick={() => onSelect(c.id)}>
           <span className="nav-icon"><Icon name={metaOf(c.id).icon} /></span>
           <span className="nav-label">{c.name}</span>
-          {scanning ? <span className="spinner" /> : c.items.length > 0 && <span className="count">{c.items.length}</span>}
+          {scanning ? <span className="spinner" /> : c.total_bytes > 0 && <span className="count">{formatBytes(c.total_bytes)}</span>}
         </button>
       ))}
       {onApps && (
