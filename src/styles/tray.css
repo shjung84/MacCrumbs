@@ -108,6 +108,7 @@ button.tray-stat.tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 
 .ring-value.big { font-size: 44px; }
 .ring-value.big small { font-size: 20px; margin-left: 2px; }
 .ring-value.accent { color: var(--grade-b); }
+.ring-label { color: var(--muted); font-size: 11px; margin-bottom: 2px; }
 .ring-sub { color: var(--muted); font-size: 11px; margin-top: 2px; max-width: 120px; }
 
 .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }

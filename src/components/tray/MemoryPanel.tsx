@@ -13,8 +13,9 @@ export function MemoryPanel({ data, onQuit }: { data: MemoryDetail; onQuit(bundl
       <h3>메모리</h3>
       <div className="dhero">
         <Ring values={[b.active, b.wired, b.compressed]} total={b.total} colors={COLORS}>
+          <div className="ring-label">사용 가능</div>
           <div className="ring-value">{formatBytes(b.available)}</div>
-          <div className="ring-sub">/ {formatBytes(b.total)} 사용 가능</div>
+          <div className="ring-sub">전체 {formatBytes(b.total)}</div>
         </Ring>
         <Legend
           items={[

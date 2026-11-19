@@ -13,8 +13,9 @@ export function DiskPanel({ data }: { data: DiskDetail }) {
       <h3>Macintosh HD</h3>
       <div className="dhero">
         <Ring values={b ? parts : [data.total - data.free]} total={data.total} colors={b ? COLORS : ["var(--accent)"]}>
+          <div className="ring-label">사용 가능</div>
           <div className="ring-value accent">{formatBytes(data.free)}</div>
-          <div className="ring-sub">/ {formatBytes(data.total)} 사용 가능</div>
+          <div className="ring-sub">전체 {formatBytes(data.total)}</div>
         </Ring>
         {b ? (
           <Legend items={LABELS.map((label, i) => ({ label, value: formatBytes(parts[i]), color: COLORS[i] }))} />

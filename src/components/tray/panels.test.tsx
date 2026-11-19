@@ -22,7 +22,7 @@ const mem: MemoryDetail = {
 test("memory panel shows available, legend, pressure and swap", () => {
   render(<MemoryPanel data={mem} onQuit={vi.fn()} />);
   expect(screen.getByText("6.0 GB")).toBeInTheDocument();
-  expect(screen.getByText("/ 24.0 GB 사용 가능")).toBeInTheDocument();
+  expect(screen.getByText("전체 24.0 GB")).toBeInTheDocument();
   expect(screen.getByText("활성화")).toBeInTheDocument();
   expect(screen.getByText("압축됨")).toBeInTheDocument();
   expect(screen.getByText("52%")).toBeInTheDocument();

@@ -42,7 +42,7 @@ test("clicking a tile expands window then shows detail; clicking again collapses
   await act(async () => { fireEvent.click(tile); });
   expect(calls).toEqual(["expand:true"]);
   expect(tile).toHaveAttribute("aria-pressed", "true");
-  expect(await screen.findByText("/ 100 B 사용 가능")).toBeInTheDocument();
+  expect(await screen.findByText("전체 100 B")).toBeInTheDocument();
   await act(async () => { fireEvent.click(tile); });
   expect(calls).toEqual(["expand:true", "expand:false"]);
   expect(screen.queryByLabelText("상세")).toBeNull();
