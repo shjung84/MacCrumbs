@@ -3,7 +3,7 @@
 macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별로 스캔해 골라 지우는 개인용 Tauri 앱.
 
 ## 설치 (일반 사용자)
-- **다운로드: [CleanMac_0.4.1_aarch64.dmg](https://github.com/shjung84/CleanMac/releases/download/v0.4.1/CleanMac_0.4.1_aarch64.dmg)** (약 7 MB)
+- **다운로드: [CleanMac_0.5.0_aarch64.dmg](https://github.com/shjung84/CleanMac/releases/download/v0.5.0/CleanMac_0.5.0_aarch64.dmg)** (약 7 MB)
 - 전체 릴리즈 목록: https://github.com/shjung84/CleanMac/releases
 - **지원**: Apple Silicon(M1 이상) Mac, macOS 11 이상. Intel Mac 은 안 됨
 - 비공개 저장소라 링크는 저장소 계정으로 GitHub 에 로그인해야 열림. 번거로우면 dmg 를 AirDrop·USB 로 옮겨도 됨
