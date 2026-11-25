@@ -47,6 +47,7 @@ impl Category for LargeFiles {
                 modified: mtime(e.path()).map(to_unix),
                 note: app_data.then(|| "앱 데이터".to_string()),
                 bundle: None,
+                manual: false,
             });
         }
         result.items.sort_by(|a, b| b.bytes.cmp(&a.bytes));

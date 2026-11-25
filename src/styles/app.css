@@ -636,3 +636,5 @@ input[type="checkbox"] { width: 17px; height: 17px; }
   .apps { grid-template-columns: 180px minmax(0, 1fr); }
   .apps-detail { grid-column: 1 / -1; }
 }
+
+.running-warn { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--grade-b-bg); color: var(--grade-b); font-size: 13px; line-height: 1.5; }

@@ -178,7 +178,7 @@ mod tests {
                 total_bytes: items.iter().map(|i| i.1).sum(),
                 items: items
                     .iter()
-                    .map(|(p, b)| Item { path: p.to_string_lossy().into_owned(), bytes: *b, modified: None, note: None, bundle: None })
+                    .map(|(p, b)| Item { path: p.to_string_lossy().into_owned(), bytes: *b, modified: None, note: None, bundle: None, manual: false })
                     .collect(),
                 permission_denied: 0,
                 skipped_running: vec![],
@@ -255,7 +255,7 @@ mod tests {
             scanned_at: 0,
             categories: vec![CategoryResult {
                 id: "user_cache".into(), name: "".into(), grade: Grade::A, method: Method::Rm, total_bytes: 3,
-                items: vec![Item { path: a.to_string_lossy().into_owned(), bytes: 3, modified: None, note: None, bundle: Some("com.google.Chrome".into()) }],
+                items: vec![Item { path: a.to_string_lossy().into_owned(), bytes: 3, modified: None, note: None, bundle: Some("com.google.Chrome".into()), manual: false }],
                 permission_denied: 0, skipped_running: vec![],
             }],
         };

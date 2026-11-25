@@ -50,9 +50,14 @@ pub fn is_symlink(p: &Path) -> bool {
 
 /// 실행 중 프로세스의 .app 번들 ID 집합. ps 실패 시 빈 집합
 pub fn running_bundle_ids() -> HashSet<String> {
-    let mut ids = HashSet::new();
+    running_apps().into_keys().collect()
+}
+
+/// 실행 중 .app 의 번들 ID → 앱 이름(.app 폴더명)
+pub fn running_apps() -> std::collections::HashMap<String, String> {
+    let mut apps = std::collections::HashMap::new();
     let Ok(out) = Command::new("ps").args(["-axo", "comm"]).output() else {
-        return ids;
+        return apps;
     };
     let text = String::from_utf8_lossy(&out.stdout);
     let mut seen_apps = HashSet::new();
@@ -62,11 +67,13 @@ pub fn running_bundle_ids() -> HashSet<String> {
         if !seen_apps.insert(app.to_string()) {
             continue;
         }
-        if let Some(id) = bundle_id_of(Path::new(app)) {
-            ids.insert(id);
+        let p = Path::new(app);
+        if let Some(id) = bundle_id_of(p) {
+            let name = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| id.clone());
+            apps.entry(id).or_insert(name);
         }
     }
-    ids
+    apps
 }
 
 /// .app 폴더의 CFBundleIdentifier

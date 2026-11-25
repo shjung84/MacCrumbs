@@ -122,6 +122,7 @@ pub fn item_for(p: &Path, ctx: &ScanCtx, result: &mut CategoryResult) -> Option<
         modified: mtime(p).map(to_unix),
         note: None,
         bundle: None,
+        manual: false,
     })
 }
 

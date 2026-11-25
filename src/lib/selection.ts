@@ -11,6 +11,13 @@ export type SelectionAction =
   | { type: "reconcile"; categories: CategoryResult[] };
 
 const allPaths = (c: CategoryResult) => new Set(c.items.map((i) => i.path));
+// 카테고리 체크·전체 선택 대상. manual 항목 제외, 전부 manual 이면 전체
+const bulkPaths = (c: CategoryResult) => {
+  const auto = c.items.filter((i) => !i.manual);
+  return new Set((auto.length > 0 ? auto : c.items).map((i) => i.path));
+};
+const hasAll = (cur: Set<string> | undefined, paths: Set<string>) =>
+  !!cur && paths.size > 0 && [...paths].every((p) => cur.has(p));
 
 // 전체 선택에서 제외. 직접 골라야만 선택
 export const MANUAL_ONLY = new Set(["large_files"]);
@@ -28,8 +35,7 @@ export function selectionReducer(s: SelectionState, a: SelectionAction): Selecti
     case "toggleCategory": {
       const c = a.category;
       if (c.grade === "C") return s;
-      const checked = isCategoryChecked(s, c);
-      return withCategory(s, c.id, checked === "all" ? new Set() : allPaths(c));
+      return withCategory(s, c.id, hasAll(s[c.id], bulkPaths(c)) ? new Set() : bulkPaths(c));
     }
     case "toggleItem": {
       const c = a.category;
@@ -49,7 +55,7 @@ export function selectionReducer(s: SelectionState, a: SelectionAction): Selecti
     case "selectAll": {
       let next = s;
       for (const c of a.categories) {
-        if (bulkSelectable(c)) next = withCategory(next, c.id, allPaths(c));
+        if (bulkSelectable(c)) next = withCategory(next, c.id, bulkPaths(c));
       }
       return next;
     }
@@ -79,7 +85,7 @@ export function isCategoryChecked(s: SelectionState, c: CategoryResult): "all" |
 export function isAllSelected(s: SelectionState, categories: CategoryResult[]): boolean {
   const selectable = categories.filter(bulkSelectable);
   if (selectable.length === 0) return false;
-  return selectable.every((c) => isCategoryChecked(s, c) === "all");
+  return selectable.every((c) => hasAll(s[c.id], bulkPaths(c)));
 }
 
 export function totals(s: SelectionState, categories: CategoryResult[]) {

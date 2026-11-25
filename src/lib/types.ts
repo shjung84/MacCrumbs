@@ -7,6 +7,8 @@ export interface Item {
   modified: number | null;
   note: string | null;
   bundle?: string | null;
+  // 일괄 선택 제외. 직접 골라야만 선택
+  manual?: boolean;
 }
 
 export interface CategoryResult {
@@ -194,4 +196,9 @@ export interface UninstallResult {
   failed: Failure[];
   needs_admin: boolean;
   still_running: boolean;
+}
+
+export interface RunningApp {
+  bundle: string;
+  name: string;
 }

@@ -26,6 +26,9 @@ pub struct Item {
     /// 연관 앱 번들 ID (삭제 시점 실행 중 재확인용)
     #[serde(default)]
     pub bundle: Option<String>,
+    /// 카테고리 일괄 선택·전체 선택에서 제외. 직접 골라야만 선택
+    #[serde(default)]
+    pub manual: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

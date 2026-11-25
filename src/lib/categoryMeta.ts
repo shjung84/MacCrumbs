@@ -10,7 +10,7 @@ export const CATEGORY_META: Record<string, CategoryMeta> = {
   logs: { icon: "file", description: "앱과 시스템이 생성한 로그 파일로, 삭제해도 안전함" },
   dev_cache: { icon: "code", description: "npm·pip·Gradle·Xcode 등 개발 도구 캐시. 다음 빌드나 설치가 잠시 느려질 뿐임" },
   xcode_archives: { icon: "archive", description: "배포 빌드 아카이브. dSYM 이 들어 있어 복구가 어려우므로 휴지통으로 이동" },
-  media_cache: { icon: "film", description: "CapCut 이 만든 자동 리프레임·썸네일·파형 캐시. 지워도 다시 만들지만 열린 프로젝트는 재처리 시간이 걸릴 수 있어 휴지통으로 이동" },
+  media_cache: { icon: "film", description: "CapCut 이 내 영상으로 만든 리프레임·프록시·썸네일·파형 찌꺼기. 효과·음악·폰트 같은 리소스는 다시 받아야 해서 일괄 선택에서 빠짐. 휴지통으로 이동" },
   trash: { icon: "trash", description: "휴지통에 들어 있는 파일. 비우면 바로 공간이 확보됨" },
   browser_cache: { icon: "globe", description: "브라우저 페이지 캐시. 쿠키·로그인·북마크는 건드리지 않음" },
   mail_attachments: { icon: "mail", description: "Mail 앱이 내려받은 첨부 사본. 원본은 메일함에 남아 있음" },

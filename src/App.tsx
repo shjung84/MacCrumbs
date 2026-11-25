@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { api } from "./lib/api";
 import { isAllSelected, isCategoryChecked, selectionReducer, toSelections, totals } from "./lib/selection";
-import type { CleanResult, DiskUsage, ScanProgress, ScanResult, SystemStats } from "./lib/types";
+import type { CleanResult, DiskUsage, RunningApp, ScanProgress, ScanResult, SystemStats } from "./lib/types";
 import { ActionBar } from "./components/ActionBar";
 import { AppsView } from "./components/AppsView";
 import { BusyOverlay, type BusyPhase } from "./components/BusyOverlay";
@@ -33,6 +33,7 @@ export default function App() {
   const [view, setView] = useState<"dashboard" | "apps">("dashboard");
   const [sort, setSort] = useState<SortKey>("size");
   const [modal, setModal] = useState(false);
+  const [runningApps, setRunningApps] = useState<RunningApp[]>([]);
   const [busy, setBusy] = useState<{ phase: BusyPhase; done: number; total: number; bytes: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [disk, setDisk] = useState<DiskUsage | null>(null);
@@ -94,11 +95,47 @@ export default function App() {
 
   const selectedCategory = categories.find((c) => c.id === selectedId) ?? null;
 
-  const doClean = async () => {
+  // 선택 항목과 연관된 앱 중 실행 중인 것 확인 후 확인 창 열기
+  const openConfirm = async () => {
+    const bundles = new Set<string>();
+    for (const c of categories) {
+      const cur = selection[c.id];
+      if (!cur) continue;
+      for (const i of c.items) if (i.bundle && cur.has(i.path)) bundles.add(i.bundle);
+    }
+    let running: RunningApp[] = [];
+    try {
+      running = bundles.size > 0 ? await api.runningAmong([...bundles]) : [];
+    } catch {
+      running = [];
+    }
+    setRunningApps(running);
+    setModal(true);
+  };
+
+  // 앱 종료 요청 후 최대 15초 대기. 저장 확인 창 등으로 안 꺼지면 그대로 진행(해당 항목은 건너뜀)
+  const quitAndWait = async (apps: RunningApp[]) => {
+    for (const a of apps) {
+      try {
+        await api.quitAppBundle(a.bundle);
+      } catch {
+        /* 종료 거부 시 건너뜀 처리에 맡김 */
+      }
+    }
+    const bundles = apps.map((a) => a.bundle);
+    for (let t = 0; t < 30; t++) {
+      await new Promise((r) => setTimeout(r, 500));
+      const still = await api.runningAmong(bundles).catch(() => []);
+      if (still.length === 0) return;
+    }
+  };
+
+  const doClean = async (quitFirst = false) => {
     setModal(false);
     setError(null);
     const total = sums.count;
     setBusy({ phase: "preparing", done: 0, total, bytes: 0 });
+    if (quitFirst && runningApps.length > 0) await quitAndWait(runningApps);
     const before = await api.diskUsage();
     const un = await api.onCleanProgress((p) =>
       setBusy({ phase: "cleaning", done: p.done, total: p.total, bytes: p.bytes_freed }),
@@ -217,7 +254,7 @@ export default function App() {
             trashBytes={sums.trash}
             disabled={scanning || busy !== null}
             onClear={() => dispatch({ type: "clear" })}
-            onClean={() => setModal(true)}
+            onClean={openConfirm}
           />
         )}
         {busy && <BusyOverlay phase={busy.phase} done={busy.done} total={busy.total} bytes={busy.bytes} />}
@@ -227,8 +264,10 @@ export default function App() {
         count={sums.count}
         rmBytes={sums.rm}
         trashBytes={sums.trash}
+        running={runningApps}
         onCancel={() => setModal(false)}
-        onConfirm={doClean}
+        onConfirm={() => doClean(false)}
+        onQuitAndConfirm={() => doClean(true)}
       />
     </div>
   );

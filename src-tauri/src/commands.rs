@@ -247,6 +247,32 @@ pub async fn speed_test() -> Result<SpeedResult, String> {
     tauri::async_runtime::spawn_blocking(details::speed_test).await.map_err(|e| e.to_string())?
 }
 
+#[derive(serde::Serialize)]
+pub struct RunningApp {
+    pub bundle: String,
+    pub name: String,
+}
+
+/// bundles 중 지금 실행 중인 앱
+#[tauri::command]
+pub async fn running_among(bundles: Vec<String>) -> Result<Vec<RunningApp>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let running = crate::safety::running_apps();
+        let mut out: Vec<RunningApp> = Vec::new();
+        for b in bundles {
+            if out.iter().any(|r| r.bundle == b) {
+                continue;
+            }
+            if let Some(name) = running.get(&b) {
+                out.push(RunningApp { bundle: b, name: name.clone() });
+            }
+        }
+        out
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn quit_app_bundle(bundle_id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || details::quit_app(&bundle_id)).await.map_err(|e| e.to_string())?

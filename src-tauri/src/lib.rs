@@ -52,6 +52,7 @@ pub fn run() {
             network_detail,
             speed_test,
             quit_app_bundle,
+            running_among,
             tray_set_expanded,
             apps_list,
             app_related,

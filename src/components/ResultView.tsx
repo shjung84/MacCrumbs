@@ -39,6 +39,11 @@ export function ResultView({ result, before, after, onOpenHistory, onClose }: Re
           </ul>
         </details>
       )}
+      {result.skipped.some((f) => f.reason === "running") && (
+        <p className="running-warn">
+          앱이 실행 중이라 {result.skipped.filter((f) => f.reason === "running").length} 개를 건너뜀. 해당 앱을 종료한 뒤 다시 정리
+        </p>
+      )}
       {result.skipped.length > 0 && (
         <details>
           <summary>건너뜀 {result.skipped.length} 개</summary>

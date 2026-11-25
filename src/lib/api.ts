@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   CategoryResult,
+  RunningApp,
   CleanProgress,
   CleanResult,
   DiskUsage,
@@ -35,6 +36,7 @@ export const api = {
   networkDetail: () => invoke<NetworkDetail>("network_detail"),
   speedTest: () => invoke<SpeedResult>("speed_test"),
   quitAppBundle: (bundleId: string) => invoke<void>("quit_app_bundle", { bundleId }),
+  runningAmong: (bundles: string[]) => invoke<RunningApp[]>("running_among", { bundles }),
   traySetExpanded: (expanded: boolean) => invoke<void>("tray_set_expanded", { expanded }),
   traySummary: () => invoke<TraySummary>("tray_summary"),
   systemStats: () => invoke<SystemStats>("system_stats"),

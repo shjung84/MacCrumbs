@@ -85,6 +85,20 @@ describe("selectionReducer", () => {
     expect(isCategoryChecked(s, L)).toBe("all");
   });
 
+  test("manual items are skipped by category toggle and selectAll", () => {
+    const M = cat("media_cache", "B", "trash", [item("/m/smart", 900), { ...item("/m/effect", 50), manual: true }]);
+    let s = selectionReducer({}, { type: "toggleCategory", category: M });
+    expect([...s.media_cache]).toEqual(["/m/smart"]);
+    expect(isCategoryChecked(s, M)).toBe("some");
+    s = selectionReducer(s, { type: "toggleCategory", category: M });
+    expect(isCategoryChecked(s, M)).toBe("none");
+    s = selectionReducer({}, { type: "selectAll", categories: [M] });
+    expect(totals(s, [M]).bytes).toBe(900);
+    expect(isAllSelected(s, [M])).toBe(true);
+    s = selectionReducer(s, { type: "toggleItem", category: M, path: "/m/effect" });
+    expect(isCategoryChecked(s, M)).toBe("all");
+  });
+
   test("reconcile drops paths no longer present", () => {
     let s = selectionReducer({}, { type: "toggleCategory", category: A });
     const A2 = cat("user_cache", "A", "rm", [item("/c/x", 10)]);
