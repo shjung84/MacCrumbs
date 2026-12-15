@@ -1,13 +1,13 @@
-# MacCrumbs 사용 설명서 (v0.5.0)
+# MacCrumbs 사용 설명서 (v0.6.0)
 
 macOS 에 쌓인 캐시·로그·개발 산출물·휴지통 같은 정크를 카테고리별로 보여주고, 고른 것만 지우는 앱.
 네트워크 통신 없음. 서버 없음. 더블클릭하면 바로 뜸.
 
 ## 1. 설치
 
-**지원**: Apple Silicon(M1 이상) Mac, macOS 11 이상. Intel Mac 은 안 됨
+**지원**: macOS 11 이상. Apple Silicon·Intel Mac 모두 됨
 
-1. GitHub 릴리즈의 dmg 를 받거나, 직접 빌드한 `src-tauri/target/release/bundle/dmg/` 의 dmg 를 씀
+1. GitHub 릴리즈의 dmg 를 받거나, `npm run build:mac` 으로 직접 빌드한 `src-tauri/target/universal-apple-darwin/release/bundle/dmg/` 의 dmg 를 씀
 2. dmg 를 열고 `MacCrumbs.app` 을 **응용 프로그램** 폴더로 드래그
 3. 처음 실행하면 "확인되지 않은 개발자" 경고가 뜸. 로컬 서명만 하고 애플 공증은 안 받았기 때문임
    - **macOS 15 이상**: 한 번 실행해 경고를 띄움 → **시스템 설정 → 개인정보 보호 및 보안** 맨 아래 **그래도 열기** → 암호 입력 → 다시 실행
@@ -180,16 +180,15 @@ bash scripts/setup_signing.sh
 ```
 
 - 인증서 이름 `CleanMac Local Signing`, 로그인 키체인에 저장 (10년)
-- `tauri.conf.json` 의 `bundle.macOS.signingIdentity` 가 이 이름을 가리킴. 인증서가 없는 Mac 에서 빌드하면 서명 단계에서 실패하므로 먼저 스크립트 실행
+- `npm run build:mac` 이 이 인증서가 있으면 자동으로 씀. 없으면 ad-hoc 서명으로 빌드됨 (이때는 빌드마다 권한이 풀림)
 - 첫 빌드 때 "codesign 이 키체인 접근" 창이 뜨면 **항상 허용**
 - 인증서를 처음 적용한 뒤 딱 한 번은 권한을 −로 지우고 다시 추가해야 함
 - 애플 공증이 아니라서 다른 Mac 에서는 여전히 첫 실행 때 경고를 넘겨야 함 (1장 3단계)
 
 **제약**
-- 기본 빌드는 Apple Silicon 전용 (`aarch64`). Intel 도 되는 유니버설 빌드는
-  `rustup target add x86_64-apple-darwin` 후 `npm run tauri build -- --target universal-apple-darwin`
-- 로컬 자체 서명만 있고 애플 공증 없음. 본인 Mac 들 사이에서 쓰는 용도
-- Apple Silicon 은 macOS 11 이상
+- `npm run build:mac` 은 Apple Silicon·Intel 공용(universal). `npm run tauri build` 는 현재 Mac 아키텍처 전용
+- 로컬 자체 서명만 있고 애플 공증 없음
+- macOS 11 이상
 - 이력 로그는 Mac 마다 따로 쌓이고 동기화되지 않음
 
 ## 11. 개발

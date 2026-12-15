@@ -3,9 +3,9 @@
 macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별로 스캔해 골라 지우는 Tauri 앱.
 
 ## 설치 (일반 사용자)
-- **다운로드: [CleanMac_0.5.0_aarch64.dmg](https://github.com/shjung84/MacCrumbs/releases/download/v0.5.0/CleanMac_0.5.0_aarch64.dmg)** (약 7 MB)
+- **다운로드: [MacCrumbs_0.6.0_universal.dmg](https://github.com/shjung84/MacCrumbs/releases/download/v0.6.0/MacCrumbs_0.6.0_universal.dmg)** (약 10 MB)
 - 전체 릴리즈 목록: https://github.com/shjung84/MacCrumbs/releases
-- **지원**: Apple Silicon(M1 이상) Mac, macOS 11 이상. Intel Mac 은 안 됨
+- **지원**: macOS 11 이상. Apple Silicon·Intel Mac 모두 됨
 - dmg 열고 `MacCrumbs.app` 을 **응용 프로그램** 폴더로 드래그
 
 **처음 실행할 때** (애플 공증을 안 받은 앱이라 경고가 한 번 뜸)
