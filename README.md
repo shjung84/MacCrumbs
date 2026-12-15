@@ -2,6 +2,10 @@
 
 macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별로 스캔해 골라 지우는 Tauri 앱.
 
+![대시보드](docs/screenshots/dashboard.png)
+
+![카테고리 상세 — 영상 편집 캐시](docs/screenshots/category.png)
+
 ## 설치 (일반 사용자)
 - **다운로드: [MacCrumbs_0.6.0_universal.dmg](https://github.com/shjung84/MacCrumbs/releases/download/v0.6.0/MacCrumbs_0.6.0_universal.dmg)** (약 10 MB)
 - 전체 릴리즈 목록: https://github.com/shjung84/MacCrumbs/releases
