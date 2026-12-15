@@ -286,7 +286,7 @@ pub struct AppInfo {
     pub icon: Option<String>,
 }
 
-const SELF_ID: &str = "com.jsh.cleanmac";
+const SELF_ID: &str = "io.github.shjung84.maccrumbs";
 
 /// 앱 목록 수집. on_progress(done, total)
 pub fn collect_apps(home: &Path, on_progress: &mut dyn FnMut(usize, usize)) -> Vec<AppInfo> {
@@ -308,7 +308,7 @@ pub fn collect_apps(home: &Path, on_progress: &mut dyn FnMut(usize, usize)) -> V
         let out = if total > 0 { cmd.output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()) } else { None };
         parse_mdls_dates(&out.unwrap_or_default(), total)
     };
-    let tmp = std::env::temp_dir().join(format!("cleanmac-icons-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("maccrumbs-icons-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
     let bl = crate::safety::Blacklist::for_home(Path::new("/nonexistent-home"));
     let mut apps = Vec::with_capacity(total);

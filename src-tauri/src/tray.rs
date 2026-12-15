@@ -94,7 +94,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let autostart = app.autolaunch().is_enabled().unwrap_or(false);
     let open = MenuItem::with_id(app, "open", "대시보드 열기", true, None::<&str>)?;
     let auto = CheckMenuItem::with_id(app, "autostart", "로그인 시 자동 시작", true, autostart, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "CleanMac 종료", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "MacCrumbs 종료", true, None::<&str>)?;
     Menu::with_items(app, &[&open, &auto, &PredefinedMenuItem::separator(app)?, &quit])
 }
 
@@ -117,7 +117,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("main-tray")
         .icon(icon)
         .icon_as_template(true)
-        .tooltip("CleanMac")
+        .tooltip("MacCrumbs")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {

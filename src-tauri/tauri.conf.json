@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "CleanMac",
+  "productName": "MacCrumbs",
   "version": "0.5.0",
-  "identifier": "com.jsh.cleanmac",
+  "identifier": "io.github.shjung84.maccrumbs",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "CleanMac",
+        "title": "MacCrumbs",
         "width": 1280,
         "height": 820,
         "minWidth": 1000,
@@ -22,7 +22,7 @@
       {
         "label": "tray",
         "url": "index.html",
-        "title": "CleanMac 요약",
+        "title": "MacCrumbs 요약",
         "width": 360,
         "height": 560,
         "decorations": false,
@@ -46,9 +46,6 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ],
-    "macOS": {
-      "signingIdentity": "CleanMac Local Signing"
-    }
+    ]
   }
 }

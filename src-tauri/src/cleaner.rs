@@ -240,7 +240,7 @@ mod tests {
     #[ignore]
     fn trash_moves_file_without_finder() {
         let d = tempfile::tempdir().unwrap();
-        let f = d.path().join("cleanmac-trash-test.txt");
+        let f = d.path().join("maccrumbs-trash-test.txt");
         write(&f, 1);
         remove(&f, Method::Trash).unwrap();
         assert!(!f.exists());

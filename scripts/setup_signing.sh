@@ -1,5 +1,5 @@
 #!/bin/bash
-# CleanMac 로컬 고정 서명용 자체 서명 인증서를 로그인 키체인에 생성
+# MacCrumbs 로컬 고정 서명용 자체 서명 인증서를 로그인 키체인에 생성
 # 빌드마다 서명이 바뀌어 전체 디스크 접근 권한이 풀리는 문제 방지
 # 실행: bash scripts/setup_signing.sh   (Mac 마다 한 번)
 set -euo pipefail

@@ -152,7 +152,7 @@ export function TrayView() {
               <input type="checkbox" checked={autostart} onChange={toggleAutostart} /> 로그인 시 자동 시작
             </label>
             <button className="ghost" onClick={() => api.quitApp()}>
-              CleanMac 종료
+              MacCrumbs 종료
             </button>
           </div>
         )}

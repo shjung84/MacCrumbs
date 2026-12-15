@@ -1,4 +1,4 @@
-# CleanMac 사용 설명서 (v0.5.0)
+# MacCrumbs 사용 설명서 (v0.5.0)
 
 macOS 에 쌓인 캐시·로그·개발 산출물·휴지통 같은 정크를 카테고리별로 보여주고, 고른 것만 지우는 앱.
 네트워크 통신 없음. 서버 없음. 더블클릭하면 바로 뜸.
@@ -8,19 +8,19 @@ macOS 에 쌓인 캐시·로그·개발 산출물·휴지통 같은 정크를 �
 **지원**: Apple Silicon(M1 이상) Mac, macOS 11 이상. Intel Mac 은 안 됨
 
 1. GitHub 릴리즈의 dmg 를 받거나, 직접 빌드한 `src-tauri/target/release/bundle/dmg/` 의 dmg 를 씀
-2. dmg 를 열고 `CleanMac.app` 을 **응용 프로그램** 폴더로 드래그
+2. dmg 를 열고 `MacCrumbs.app` 을 **응용 프로그램** 폴더로 드래그
 3. 처음 실행하면 "확인되지 않은 개발자" 경고가 뜸. 로컬 서명만 하고 애플 공증은 안 받았기 때문임
    - **macOS 15 이상**: 한 번 실행해 경고를 띄움 → **시스템 설정 → 개인정보 보호 및 보안** 맨 아래 **그래도 열기** → 암호 입력 → 다시 실행
    - **macOS 14 이하**: 앱을 **우클릭 → 열기** → 열기
-   - 터미널: `xattr -dr com.apple.quarantine /Applications/CleanMac.app` 한 줄이면 경고 없이 열림
-4. 휴지통·메일 항목에 "권한 필요" 가 뜨면 **설정 열기** → 전체 디스크 접근 권한에 CleanMac 추가 → 앱 재시작
+   - 터미널: `xattr -dr com.apple.quarantine /Applications/MacCrumbs.app` 한 줄이면 경고 없이 열림
+4. 휴지통·메일 항목에 "권한 필요" 가 뜨면 **설정 열기** → 전체 디스크 접근 권한에 MacCrumbs 추가 → 앱 재시작
 5. 다시 빌드하려면 `npm run tauri build` (Rust 툴체인 필요, 아래 "개발" 참고)
 
 ## 2. 화면 구성
 
 ```
 ┌────────────┬─────────────────────────────────────────────────┐
-│ CleanMac   │ Mac 정리 현황                       [다시 스캔] │
+│ MacCrumbs   │ Mac 정리 현황                       [다시 스캔] │
 │            │ ┌ 지울 수 있는 항목 ──────┐ ┌ CPU ┐ ┌ 배터리 ┐  │
 │ 대시보드   │ │ 24.8 GB  8개 항목       │ │ 23% │ │  82%   │  │
 │ 정리 항목  │ └─────────────────────────┘ └─────┘ └────────┘  │
@@ -101,11 +101,11 @@ B 등급은 펼쳤을 때 **전부 해제** 상태로 시작함. 보지 않고 �
   - **배터리**: %, 충전 상태, 남은 시간, 충전 사이클(현재/설계), 건강상태 %, 배터리 온도
   - **네트워크**: Wi-Fi 보안 방식(개방이면 경고), 다운로드·업로드 속도와 누적량, 최근 그래프, **속도 테스트**
 - CPU 타일엔 칩 온도가 같이 보임
-- **속도 테스트**는 누를 때만 macOS 내장 `networkQuality` 가 Apple 서버와 약 20초 통신함. CleanMac 이 외부와 통신하는 유일한 기능
+- **속도 테스트**는 누를 때만 macOS 내장 `networkQuality` 가 Apple 서버와 약 20초 통신함. MacCrumbs 이 외부와 통신하는 유일한 기능
 - Wi-Fi 이름은 macOS 가 위치 권한 없는 앱에 가려서 "Wi-Fi 연결" 로만 보임
-- **우클릭** → 메뉴: 대시보드 열기 / 로그인 시 자동 시작 / CleanMac 종료
+- **우클릭** → 메뉴: 대시보드 열기 / 로그인 시 자동 시작 / MacCrumbs 종료
 - 요약에 쓰는 스캔은 앱 시작 직후 1회 + 30분마다 백그라운드로 돎 (대용량 파일 제외라 1~2초). 팝오버를 열었을 때 30분 넘었으면 그때 다시 돎
-- 완전히 끄려면 우클릭 → CleanMac 종료. 메인 창의 빨간 닫기 버튼은 창만 숨김
+- 완전히 끄려면 우클릭 → MacCrumbs 종료. 메인 창의 빨간 닫기 버튼은 창만 숨김
 
 ## 6-1. 앱 삭제
 
@@ -118,13 +118,13 @@ B 등급은 펼쳤을 때 **전부 해제** 상태로 시작함. 보지 않고 �
 - **제거**: 체크한 앱 → **제거 (N)** → **휴지통으로 이동**. 실행 중이면 종료 요청 후 5초 기다리고, 그래도 안 꺼지면 건너뜀
 - **관리자 권한이 필요한 앱**(App Store 앱, 설치 프로그램으로 깐 보안 플러그인 등)은 결과 창에 **Finder 로 삭제** 버튼이 뜸. 누르면 macOS 가 관리자 암호를 물음
 - 전부 휴지통으로 가므로 Finder 에서 되돌릴 수 있음. 이력은 삭제 이력 폴더에 `app_uninstall` 로 남음
-- `/System/Applications` 의 기본 앱(Safari, 메일 등)과 CleanMac 자신은 목록에 없음
+- `/System/Applications` 의 기본 앱(Safari, 메일 등)과 MacCrumbs 자신은 목록에 없음
 
 ## 7. 카드에 뜨는 경고
 
 | 문구 | 뜻 | 할 일 |
 |---|---|---|
-| **권한 필요 N 개** | Full Disk Access 가 없어서 못 읽은 폴더가 N 개 | **설정 열기** → 개인정보 보호 및 보안 → 전체 디스크 접근 권한에 CleanMac 추가 → 앱 재시작. 메일·휴지통·Safari 캐시가 보통 여기 걸림 |
+| **권한 필요 N 개** | Full Disk Access 가 없어서 못 읽은 폴더가 N 개 | **설정 열기** → 개인정보 보호 및 보안 → 전체 디스크 접근 권한에 MacCrumbs 추가 → 앱 재시작. 메일·휴지통·Safari 캐시가 보통 여기 걸림 |
 | **실행 중이라 건너뜀 N 개** | 그 앱이 켜져 있어서 캐시를 지우면 깨질 수 있음 | 앱 끄고 **다시 스캔**. 정리 확인 창에 실행 중인 앱이 뜨면 **○○ 종료하고 정리** 로 한 번에 처리 가능. 정리 버튼 누르는 시점에도 한 번 더 확인해서, 스캔 후 켠 앱도 건너뜀 |
 | **스캔 실패** | 그 카테고리 스캔 중 오류 | 다시 스캔. 반복되면 이슈 |
 
@@ -133,10 +133,10 @@ B 등급은 펼쳤을 때 **전부 해제** 상태로 시작함. 보지 않고 �
 - **스캔은 읽기만** 함. 스캔 중엔 아무것도 안 지워짐
 - **삭제는 마지막 스캔 결과에 있던 경로만** 가능. 목록에 없던 경로가 섞이면 요청 전체를 거부함
 - B 등급은 `rm` 이 아니라 macOS 휴지통 API 로 이동. 실패해도 강제 삭제로 바꾸지 않음
-- 모든 삭제가 `~/Library/Application Support/com.jsh.cleanmac/history/YYYY-MM-DD.jsonl` 에 한 줄씩 남음
+- 모든 삭제가 `~/Library/Application Support/io.github.shjung84.maccrumbs/history/YYYY-MM-DD.jsonl` 에 한 줄씩 남음
 
   ```json
-  {"time":1762243200,"category":"user_cache","path":"/Users/JSH/Library/Caches/Foo","bytes":1048576,"method":"rm","result":"ok"}
+  {"time":1762243200,"category":"user_cache","path":"/Users/you/Library/Caches/Foo","bytes":1048576,"method":"rm","result":"ok"}
   ```
 
 ## 9. 자주 묻는 것
@@ -159,16 +159,16 @@ App Store 의 iOS 앱, Homebrew cask, `~/Applications` 밖 경로에 설치한 �
 ## 10. 재부팅 후 · 다른 Mac 에서
 
 **재부팅 후**
-`/Applications` 에 넣어뒀으면 Spotlight(⌘+Space → "CleanMac")·Launchpad·Dock 에서 켬. 권한 설정도 유지됨.
-안 넣었으면 `src-tauri/target/release/bundle/macos/CleanMac.app` 을 다시 찾아 더블클릭해야 함.
+`/Applications` 에 넣어뒀으면 Spotlight(⌘+Space → "MacCrumbs")·Launchpad·Dock 에서 켬. 권한 설정도 유지됨.
+안 넣었으면 `src-tauri/target/release/bundle/macos/MacCrumbs.app` 을 다시 찾아 더블클릭해야 함.
 
 ```bash
-cp -R src-tauri/target/release/bundle/macos/CleanMac.app /Applications/
+cp -R src-tauri/target/release/bundle/macos/MacCrumbs.app /Applications/
 ```
 
 **다른 Mac 에서**
 dmg 하나만 옮기면 됨. Rust·Node·소스 필요 없음.
-1. README 의 다운로드 링크(저장소 계정으로 GitHub 로그인 필요)나 AirDrop·USB 로 `CleanMac_<버전>_aarch64.dmg` 를 옮김 (약 6~7 MB)
+1. README 의 다운로드 링크나 AirDrop·USB 로 `MacCrumbs_<버전>_universal.dmg` 를 옮김 (약 10 MB)
 2. 이후는 **1장 설치** 2~4단계와 같음 (드래그 → 경고 넘기기 → 전체 디스크 접근 권한)
 
 **빌드해도 권한이 안 풀리게 하기 (고정 서명)**

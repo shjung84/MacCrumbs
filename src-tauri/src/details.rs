@@ -141,7 +141,7 @@ pub fn group_by_app(procs: Vec<ProcMem>, limit: usize) -> Vec<AppMem> {
     v
 }
 
-const SELF_BUNDLE: &str = "com.jsh.cleanmac";
+const SELF_BUNDLE: &str = "io.github.shjung84.maccrumbs";
 
 pub fn quit_allowed(bundle_id: Option<&str>) -> bool {
     matches!(bundle_id, Some(id) if id != SELF_BUNDLE)
@@ -727,7 +727,7 @@ Pages occupied by compressor:                 538463.
     #[test]
     fn quit_is_refused_for_self_and_non_apps() {
         assert!(quit_allowed(Some("com.google.Chrome")));
-        assert!(!quit_allowed(Some("com.jsh.cleanmac")));
+        assert!(!quit_allowed(Some("io.github.shjung84.maccrumbs")));
         assert!(!quit_allowed(None));
     }
 }

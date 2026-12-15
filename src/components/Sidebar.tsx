@@ -18,7 +18,7 @@ export function Sidebar({ categories, scanning, selectedId, appsActive = false, 
     <aside className="sidebar">
       <div className="brand">
         <div className="brand-mark"><img src="/art/cleanmac-pink-icon.png" alt="" width="52" height="52" /></div>
-        <div className="brand-name">CleanMac</div>
+        <div className="brand-name">MacCrumbs</div>
       </div>
       <button className={`nav-item ${selectedId === null && !appsActive ? "active" : ""}`} onClick={onHome}>
         <span className="nav-icon"><Icon name="home" /></span>

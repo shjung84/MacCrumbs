@@ -1,5 +1,5 @@
 //! 가짜 앱으로 삭제 흐름 끝까지 점검. 인자: <앱 폴더> <가짜 home>
-use cleanmac_lib::apps::*;
+use maccrumbs_lib::apps::*;
 use std::path::Path;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -14,5 +14,5 @@ fn main() {
     println!("related {:?}", rel.iter().map(|r| r.path.rsplit('/').next().unwrap().to_string()).collect::<Vec<_>>());
     let r = uninstall(&info, &rel, &home.join("appdata"));
     println!("removed={} trashed={} failed={:?} admin={}", r.app_removed, r.trashed_bytes, r.failed, r.needs_admin);
-    println!("exists after: app={} cache={} pref={}", path.exists(), home.join("Library/Caches/com.cleanmac.dummy").exists(), home.join("Library/Preferences/com.cleanmac.dummy.plist").exists());
+    println!("exists after: app={} cache={} pref={}", path.exists(), home.join("Library/Caches/com.maccrumbs.dummy").exists(), home.join("Library/Preferences/com.maccrumbs.dummy.plist").exists());
 }

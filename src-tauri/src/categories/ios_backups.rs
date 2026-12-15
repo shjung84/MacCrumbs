@@ -46,10 +46,10 @@ mod tests {
         let b = d.path().join("Library/Application Support/MobileSync/Backup/abc");
         write(&b.join("Manifest.db"), 100);
         let mut dict = plist::Dictionary::new();
-        dict.insert("Device Name".into(), plist::Value::String("JSH iPhone".into()));
+        dict.insert("Device Name".into(), plist::Value::String("My iPhone".into()));
         plist::Value::Dictionary(dict).to_file_xml(b.join("Info.plist")).unwrap();
         let r = IosBackups.scan(&ctx_for(&d));
         assert_eq!(r.items.len(), 1);
-        assert_eq!(r.items[0].note.as_deref(), Some("JSH iPhone"));
+        assert_eq!(r.items[0].note.as_deref(), Some("My iPhone"));
     }
 }

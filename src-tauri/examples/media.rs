@@ -1,5 +1,5 @@
 //! 영상 편집 캐시 읽기 전용 점검. `cargo run --example media`
-use cleanmac_lib::categories::{all_categories, build_ctx, home_dir};
+use maccrumbs_lib::categories::{all_categories, build_ctx, home_dir};
 fn main() {
     let mut ctx = build_ctx(home_dir());
     if std::env::args().any(|a| a == "--ignore-running") { ctx.running.clear(); }
