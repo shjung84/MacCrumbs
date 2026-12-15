@@ -4,7 +4,7 @@ version = "0.5.0"
 description = "macOS junk cleaner"
 authors = ["shjung84"]
 license = "MIT"
-repository = "https://github.com/shjung84/CleanMac"
+repository = "https://github.com/shjung84/MacCrumbs"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
