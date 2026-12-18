@@ -7,7 +7,7 @@ macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별
 ![카테고리 상세 — 영상 편집 캐시](docs/screenshots/category.png)
 
 ## 설치 (일반 사용자)
-- **다운로드: [MacCrumbs_0.6.0_universal.dmg](https://github.com/shjung84/MacCrumbs/releases/download/v0.6.0/MacCrumbs_0.6.0_universal.dmg)** (약 10 MB)
+- **다운로드: [MacCrumbs_0.7.0_universal.dmg](https://github.com/shjung84/MacCrumbs/releases/download/v0.7.0/MacCrumbs_0.7.0_universal.dmg)** (약 10 MB)
 - 전체 릴리즈 목록: https://github.com/shjung84/MacCrumbs/releases
 - **지원**: macOS 11 이상. Apple Silicon·Intel Mac 모두 됨
 - dmg 열고 `MacCrumbs.app` 을 **응용 프로그램** 폴더로 드래그
@@ -29,7 +29,7 @@ macOS 정크(캐시·로그·개발 산출물·휴지통 등)를 카테고리별
 - 테스트: `npm test` (프론트), `cd src-tauri && cargo test` (백엔드)
 
 ## 권한
-- 휴지통·메일·다른 앱 컨테이너는 **전체 디스크 접근 권한**이 있어야 보임. 카드에 "권한 필요 N 개" 가 뜨면 **설정 열기** → MacCrumbs 추가 → 앱 재시작
+- 휴지통·메일·다른 앱 컨테이너는 **전체 디스크 접근 권한**이 있어야 보임. 카드에 "권한 필요 N 개" 가 뜨면 **설정 열기** → 앱 안 안내 창 순서대로 MacCrumbs 추가 → **MacCrumbs 다시 시작**
 - 목록에 MacCrumbs 이 없으면 **+** 로 `/Applications/MacCrumbs.app` 을 직접 추가
 
 ## 등급
