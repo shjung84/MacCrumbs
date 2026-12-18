@@ -487,3 +487,9 @@ pub fn open_full_disk_access_settings(app: AppHandle) -> Result<(), String> {
         .open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles", None::<&str>)
         .map_err(|e| e.to_string())
 }
+
+/// 전체 디스크 접근 권한 반영용 재실행
+#[tauri::command]
+pub fn relaunch_app(app: AppHandle) {
+    app.restart();
+}

@@ -9,6 +9,7 @@ import { CategoryDetail } from "./components/CategoryDetail";
 import { CategoryGrid } from "./components/CategoryGrid";
 import type { SortKey } from "./components/CategoryList";
 import { ConfirmModal } from "./components/ConfirmModal";
+import { FdaGuideModal } from "./components/FdaGuideModal";
 import { DashboardPanels } from "./components/DashboardPanels";
 import { ResultView } from "./components/ResultView";
 import { Sidebar } from "./components/Sidebar";
@@ -33,6 +34,7 @@ export default function App() {
   const [view, setView] = useState<"dashboard" | "apps">("dashboard");
   const [sort, setSort] = useState<SortKey>("size");
   const [modal, setModal] = useState(false);
+  const [fdaGuide, setFdaGuide] = useState(false);
   const [runningApps, setRunningApps] = useState<RunningApp[]>([]);
   const [busy, setBusy] = useState<{ phase: BusyPhase; done: number; total: number; bytes: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -75,6 +77,24 @@ export default function App() {
       unlisten?.();
     };
   }, [runScan, refreshDisk]);
+
+  const openFdaGuide = useCallback(() => {
+    setFdaGuide(true);
+    api.openFullDiskAccessSettings().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    api.onFdaGuide(openFdaGuide).then((u) => {
+      if (cancelled) u();
+      else unlisten = u;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [openFdaGuide]);
 
   useEffect(() => {
     const tick = () => api.systemStats().then(setStats).catch(() => {});
@@ -189,7 +209,7 @@ export default function App() {
           onRescan={runScan}
           onToggleAutostart={toggleAutostart}
           onOpenHistory={() => api.openHistoryFolder()}
-          onOpenFDA={() => api.openFullDiskAccessSettings()}
+          onOpenFDA={openFdaGuide}
         />
         {view === "apps" ? (
           <div className="main-scroll">
@@ -216,7 +236,7 @@ export default function App() {
               onToggleCategory={() => dispatch({ type: "toggleCategory", category: selectedCategory })}
               onToggleItem={(path) => dispatch({ type: "toggleItem", category: selectedCategory, path })}
               onReveal={(path) => api.revealInFinder(path)}
-              onOpenFDA={() => api.openFullDiskAccessSettings()}
+              onOpenFDA={openFdaGuide}
               onBack={() => setSelectedId(null)}
             />
           </div>
@@ -268,6 +288,12 @@ export default function App() {
         onCancel={() => setModal(false)}
         onConfirm={() => doClean(false)}
         onQuitAndConfirm={() => doClean(true)}
+      />
+      <FdaGuideModal
+        open={fdaGuide}
+        onOpenSettings={() => api.openFullDiskAccessSettings().catch(() => {})}
+        onRelaunch={() => api.relaunchApp()}
+        onClose={() => setFdaGuide(false)}
       />
     </div>
   );

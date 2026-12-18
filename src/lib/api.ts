@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import type {
   CategoryResult,
   RunningApp,
@@ -53,6 +53,9 @@ export const api = {
   revealInFinder: (path: string) => invoke<void>("reveal_in_finder", { path }),
   openHistoryFolder: () => invoke<void>("open_history_folder"),
   openFullDiskAccessSettings: () => invoke<void>("open_full_disk_access_settings"),
+  relaunchApp: () => invoke<void>("relaunch_app"),
+  requestFdaGuide: () => emit("fda:guide"),
+  onFdaGuide: (cb: () => void) => listen("fda:guide", () => cb()),
   onScanProgress: (cb: (p: ScanProgress) => void) =>
     listen<ScanProgress>("scan:progress", (e) => cb(e.payload)),
   onCleanProgress: (cb: (p: CleanProgress) => void) =>

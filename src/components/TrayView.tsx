@@ -70,8 +70,8 @@ export function TrayView() {
     : [];
 
   const act = (r: Recommendation) => {
-    if (r.id === "permission") api.openFullDiskAccessSettings();
-    else api.showMainWindow();
+    api.showMainWindow();
+    if (r.id === "permission") api.requestFdaGuide();
   };
 
   const toggleAutostart = async () => {

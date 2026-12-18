@@ -39,6 +39,7 @@ pub fn run() {
             reveal_in_finder,
             open_history_folder,
             open_full_disk_access_settings,
+            relaunch_app,
             tray_summary,
             system_stats,
             show_main_window,
