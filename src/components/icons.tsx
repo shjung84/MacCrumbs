@@ -3,9 +3,10 @@ import type { SVGProps } from "react";
 export type IconName =
   | "trash" | "file" | "code" | "archive" | "globe" | "mail" | "phone" | "download"
   | "box" | "sparkles" | "layers" | "home" | "broom" | "drive" | "refresh" | "chevron"
-  | "folder" | "help" | "gear" | "laptop" | "wifi" | "memory" | "battery" | "cpu" | "film";
+  | "folder" | "help" | "gear" | "laptop" | "wifi" | "memory" | "battery" | "cpu" | "film" | "clock";
 
 const PATHS: Record<IconName, string> = {
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
   trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6",
   file: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h8",
   code: "M16 18l6-6-6-6M8 6l-6 6 6 6M14 4l-4 16",

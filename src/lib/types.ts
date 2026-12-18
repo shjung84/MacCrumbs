@@ -175,6 +175,14 @@ export interface AppInfo {
   needs_admin: boolean;
   running: boolean;
   icon: string | null;
+  members: SuiteMember[];
+  uninstaller: string | null;
+}
+
+export interface SuiteMember {
+  name: string;
+  path: string;
+  bundle_id: string;
 }
 
 export interface RelatedFile {

@@ -31,7 +31,7 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [selection, dispatch] = useReducer(selectionReducer, {});
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<"dashboard" | "apps">("dashboard");
+  const [view, setView] = useState<"dashboard" | "apps" | "unused">("dashboard");
   const [sort, setSort] = useState<SortKey>("size");
   const [modal, setModal] = useState(false);
   const [fdaGuide, setFdaGuide] = useState(false);
@@ -195,9 +195,11 @@ export default function App() {
         scanning={scanning}
         selectedId={outcome ? null : selectedId}
         appsActive={view === "apps"}
+        unusedActive={view === "unused"}
         onHome={() => { setSelectedId(null); setOutcome(null); setView("dashboard"); }}
         onSelect={(id) => { setSelectedId(id); setOutcome(null); setView("dashboard"); }}
         onApps={() => { setOutcome(null); setView("apps"); }}
+        onUnusedApps={() => { setOutcome(null); setView("unused"); }}
       />
       <div className="main">
         <TopBar
@@ -211,9 +213,13 @@ export default function App() {
           onOpenHistory={() => api.openHistoryFolder()}
           onOpenFDA={openFdaGuide}
         />
-        {view === "apps" ? (
+        {view !== "dashboard" ? (
           <div className="main-scroll">
-            <AppsView onShowLeftovers={() => { setView("dashboard"); setSelectedId("app_leftovers"); }} />
+            <AppsView
+              key={view}
+              preset={view === "unused" ? "unused" : undefined}
+              onShowLeftovers={() => { setView("dashboard"); setSelectedId("app_leftovers"); }}
+            />
           </div>
         ) : outcome ? (
           <div className="main-scroll">

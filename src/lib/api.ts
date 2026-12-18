@@ -28,6 +28,7 @@ export const api = {
   appRelated: (path: string) => invoke<RelatedFile[]>("app_related", { path }),
   uninstallApp: (path: string, files: string[]) => invoke<UninstallResult>("uninstall_app", { path, files }),
   uninstallAppWithFinder: (path: string) => invoke<void>("uninstall_app_with_finder", { path }),
+  runUninstaller: (path: string) => invoke<void>("run_uninstaller", { path }),
   onAppsProgress: (cb: (done: number, total: number) => void) =>
     listen<[number, number]>("apps:progress", (e) => cb(e.payload[0], e.payload[1])),
   memoryDetail: () => invoke<MemoryDetail>("memory_detail"),

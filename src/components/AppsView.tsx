@@ -21,12 +21,12 @@ interface Outcome {
   failedFiles: number;
 }
 
-export function AppsView({ onShowLeftovers }: { onShowLeftovers(): void }) {
+export function AppsView({ onShowLeftovers, preset }: { onShowLeftovers(): void; preset?: "unused" }) {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [loading, setLoading] = useState<{ done: number; total: number } | null>({ done: 0, total: 0 });
-  const [filter, setFilter] = useState<AppFilter>({ kind: "all" });
+  const [filter, setFilter] = useState<AppFilter>(preset === "unused" ? { kind: "unused" } : { kind: "all" });
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<AppSort>("name");
+  const [sort, setSort] = useState<AppSort>(preset === "unused" ? "last_used" : "name");
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [related, setRelated] = useState<Record<string, RelatedFile[]>>({});
@@ -172,12 +172,15 @@ export function AppsView({ onShowLeftovers }: { onShowLeftovers(): void }) {
                 <input type="checkbox" aria-label={`${a.name} 선택`} checked={checked.has(a.path)} onChange={() => toggle(a.path)} />
                 <button className="app-open" onClick={() => open(a.path)}>
                   {a.icon ? <img src={a.icon} alt="" width={32} height={32} /> : <span className="app-icon-ph"><Icon name="box" size={20} /></span>}
-                  <span className="app-name">{a.name}</span>
-                  <span className="app-badges">
-                    {a.app_store && <span className="tag">App Store</span>}
-                    {a.needs_admin && <span className="tag warn">관리자</span>}
-                    {a.sign !== "signed" && <span className="tag warn">서명 없음</span>}
-                    {a.running && <span className="tag on">실행 중</span>}
+                  <span className="app-title">
+                    <span className="app-name">{a.name}</span>
+                    <span className="app-badges">
+                      {a.members.length > 0 && <span className="tag">묶음 · 앱 {a.members.length}개</span>}
+                      {a.app_store && <span className="tag">App Store</span>}
+                      {a.needs_admin && <span className="tag warn">관리자</span>}
+                      {a.sign !== "signed" && <span className="tag warn">서명 없음</span>}
+                      {a.running && <span className="tag on">실행 중</span>}
+                    </span>
                   </span>
                   <span className={`app-used ${isUnused(a, now) ? "old" : ""}`}>{fmtDate(a.last_used)}</span>
                   <span className="app-size">{formatBytes(a.bytes)}</span>
@@ -198,9 +201,30 @@ export function AppsView({ onShowLeftovers }: { onShowLeftovers(): void }) {
               <div>
                 <h2>{openApp.name}</h2>
                 <div className="meta">{[openApp.version && `버전 ${openApp.version}`, openApp.vendor].filter(Boolean).join(" · ")}</div>
-                <div className="meta">마지막 사용 {fmtDate(openApp.last_used)} · 앱 {formatBytes(openApp.bytes)}</div>
+                <div className="meta">마지막 사용 {fmtDate(openApp.last_used)} · {openApp.members.length > 0 ? "폴더" : "앱"} {formatBytes(openApp.bytes)}</div>
               </div>
             </div>
+            {openApp.members.length > 0 && (
+              <div className="suite-box">
+                <p className="suite-note">
+                  같이 설치된 앱 묶음이라 하나씩 지우면 안 됨. {openApp.uninstaller ? "언인스톨러로 지우는 게 가장 깔끔함" : "제거하면 폴더째 휴지통으로 이동"}
+                </p>
+                <div className="suite-path" title={openApp.path}>{shortPath(openApp.path)}</div>
+                <ul className="suite-members">
+                  {openApp.members.map((m) => (
+                    <li key={m.path} title={m.path}>
+                      <span>{m.name}</span>
+                      <span className="suite-rel">{m.path.slice(openApp.path.length + 1)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {openApp.uninstaller && (
+                  <button className="primary" onClick={() => api.runUninstaller(openApp.path).catch(() => {})}>
+                    언인스톨러 실행
+                  </button>
+                )}
+              </div>
+            )}
             {openApp.needs_admin && <p className="warn-text adetail-note">이 앱은 관리자 소유라 제거할 때 Finder 를 통해 암호를 물을 수 있음</p>}
             <h4>관련 파일</h4>
             {!related[openApp.path] ? (

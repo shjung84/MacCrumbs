@@ -197,6 +197,10 @@ pub struct BundleMeta {
     pub version: Option<String>,
     pub icon_path: Option<PathBuf>,
     pub app_store: bool,
+    /// LSUIElement 또는 LSBackgroundOnly. Dock 에 안 뜨는 앱
+    pub agent: bool,
+    /// LSBackgroundOnly. 화면 없이 다른 앱이 불러 쓰는 앱
+    pub bg_only: bool,
 }
 
 /// Info.plist 에서 이름·번들 ID·버전·아이콘 파일. 번들 ID 없으면 None
@@ -204,6 +208,13 @@ pub fn read_bundle(app: &Path) -> Option<BundleMeta> {
     let v = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
     let d = v.as_dictionary()?;
     let get = |k: &str| d.get(k).and_then(|x| x.as_string()).map(str::to_string);
+    let flag = |k: &str| match d.get(k) {
+        Some(plist::Value::Boolean(b)) => *b,
+        Some(plist::Value::String(v)) => v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("yes"),
+        Some(plist::Value::Integer(i)) => i.as_signed() == Some(1),
+        _ => false,
+    };
+    let bg_only = flag("LSBackgroundOnly");
     let bundle_id = get("CFBundleIdentifier")?;
     let file_name = app.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let icon_path = get("CFBundleIconFile").map(|f| {
@@ -223,6 +234,8 @@ pub fn read_bundle(app: &Path) -> Option<BundleMeta> {
         version: get("CFBundleShortVersionString").or_else(|| get("CFBundleVersion")),
         icon_path,
         app_store: app.join("Contents/_MASReceipt/receipt").exists(),
+        agent: bg_only || flag("LSUIElement"),
+        bg_only,
     })
 }
 
@@ -284,14 +297,151 @@ pub struct AppInfo {
     pub needs_admin: bool,
     pub running: bool,
     pub icon: Option<String>,
+    /// 묶음 앱 구성원. 비어 있으면 단독 앱
+    pub members: Vec<SuiteMember>,
+    /// 묶음 안 언인스톨러 경로
+    pub uninstaller: Option<String>,
+    #[serde(skip)]
+    pub agent: bool,
+    #[serde(skip)]
+    pub bg_only: bool,
+    /// 다른 제품의 구성 요소라 단독 삭제 불가. 목록에서 숨김
+    #[serde(skip)]
+    pub component: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct SuiteMember {
+    pub name: String,
+    pub path: String,
+    pub bundle_id: String,
+}
+
+/// 한 폴더에 같이 설치된 앱 묶음
+#[derive(Debug, Clone, PartialEq)]
+pub struct Suite {
+    /// 휴지통으로 옮길 최상위 폴더
+    pub folder: PathBuf,
+    /// 표시 이름
+    pub name: String,
+    pub members: Vec<PathBuf>,
+}
+
+pub fn is_uninstaller(app: &Path) -> bool {
+    app.file_stem().map(|n| n.to_string_lossy().to_lowercase().contains("uninst")).unwrap_or(false)
+}
+
+fn display_name(dir: &Path) -> String {
+    let n = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    n.strip_suffix(".localized").map(str::to_string).unwrap_or(n)
+}
+
+/// 컨테이너(/Applications 등) 바로 아래 폴더 단위로 묶음 판별
+/// 앱이 2개 이상이거나, 하위 폴더에 있거나, 언인스톨러뿐이면 묶음. 나머지는 단독 앱
+pub fn group_apps(containers: &[PathBuf], paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<Suite>) {
+    let mut single = Vec::new();
+    let mut groups: Vec<(PathBuf, Vec<PathBuf>)> = Vec::new();
+    for p in paths {
+        let parent = p.parent().map(Path::to_path_buf).unwrap_or_default();
+        if containers.contains(&parent) {
+            single.push(p);
+            continue;
+        }
+        let folder = p
+            .ancestors()
+            .skip(1)
+            .find(|a| a.parent().map(|pp| containers.iter().any(|c| c == pp)).unwrap_or(false))
+            .map(Path::to_path_buf);
+        let Some(folder) = folder else {
+            single.push(p);
+            continue;
+        };
+        match groups.iter_mut().find(|(f, _)| *f == folder) {
+            Some((_, m)) => m.push(p),
+            None => groups.push((folder, vec![p])),
+        }
+    }
+    let mut suites = Vec::new();
+    for (folder, members) in groups {
+        let direct = members.len() == 1 && members[0].parent() == Some(folder.as_path());
+        if direct && !is_uninstaller(&members[0]) {
+            single.extend(members);
+            continue;
+        }
+        let mut common = if members.len() == 1 {
+            folder.clone()
+        } else {
+            members[0].parent().map(Path::to_path_buf).unwrap_or_else(|| folder.clone())
+        };
+        for m in &members[1..] {
+            while !m.starts_with(&common) && common != folder {
+                common = common.parent().map(Path::to_path_buf).unwrap_or_else(|| folder.clone());
+            }
+        }
+        suites.push(Suite { name: display_name(&common), folder, members });
+    }
+    single.sort();
+    (single, suites)
+}
+
+/// 구성원 정보를 묶음 항목 하나로 합침. 대표 앱은 언인스톨러 아닌 것 중 얕고 큰 것
+pub fn merge_suite(suite: &Suite, members: Vec<AppInfo>, folder_bytes: u64, movable: bool) -> Option<AppInfo> {
+    let depth = |a: &AppInfo| Path::new(&a.path).components().count();
+    let main = members
+        .iter()
+        .filter(|a| !is_uninstaller(Path::new(&a.path)))
+        .min_by(|a, b| depth(a).cmp(&depth(b)).then(b.bytes.cmp(&a.bytes)))
+        .or_else(|| members.first())?
+        .clone();
+    let mut alt_names = vec![suite.name.clone()];
+    for a in &members {
+        for n in &a.alt_names {
+            if !alt_names.contains(n) {
+                alt_names.push(n.clone());
+            }
+        }
+    }
+    Some(AppInfo {
+        path: suite.folder.to_string_lossy().into_owned(),
+        name: suite.name.clone(),
+        alt_names,
+        bundle_id: main.bundle_id.clone(),
+        version: main.version.clone(),
+        bytes: folder_bytes,
+        last_used: members.iter().filter_map(|a| a.last_used).max(),
+        app_store: false,
+        vendor: main.vendor.clone(),
+        team_id: main.team_id.clone(),
+        sign: main.sign,
+        needs_admin: !movable,
+        running: members.iter().any(|a| a.running),
+        icon: main.icon.clone(),
+        uninstaller: members.iter().find(|a| is_uninstaller(Path::new(&a.path))).map(|a| a.path.clone()),
+        members: members.iter().map(|a| SuiteMember { name: a.name.clone(), path: a.path.clone(), bundle_id: a.bundle_id.clone() }).collect(),
+        agent: members.iter().all(|a| a.agent),
+        bg_only: members.iter().all(|a| a.bg_only),
+        component: false,
+    })
+}
+
+/// 종료 확인 대상 번들 ID. 묶음이면 구성원 전체
+pub fn bundle_ids(app: &AppInfo) -> Vec<String> {
+    if app.members.is_empty() {
+        vec![app.bundle_id.clone()]
+    } else {
+        app.members.iter().map(|m| m.bundle_id.clone()).collect()
+    }
 }
 
 const SELF_ID: &str = "io.github.shjung84.maccrumbs";
 
 /// 앱 목록 수집. on_progress(done, total)
 pub fn collect_apps(home: &Path, on_progress: &mut dyn FnMut(usize, usize)) -> Vec<AppInfo> {
-    let mut paths = find_apps(Path::new("/Applications"), 4);
-    paths.extend(find_apps(&home.join("Applications"), 3));
+    let roots = [PathBuf::from("/Applications"), home.join("Applications")];
+    let containers: Vec<PathBuf> = roots.iter().flat_map(|r| [r.clone(), r.join("Utilities")]).collect();
+    let mut paths = find_apps(&roots[0], 4);
+    paths.extend(find_apps(&roots[1], 3));
+    let (_, suites) = group_apps(&containers, paths.clone());
     let metas: Vec<(PathBuf, BundleMeta)> = paths
         .into_iter()
         .filter_map(|p| read_bundle(&p).map(|m| (p, m)))
@@ -329,12 +479,59 @@ pub fn collect_apps(home: &Path, on_progress: &mut dyn FnMut(usize, usize)) -> V
             running: running.contains(&m.bundle_id),
             icon: m.icon_path.as_deref().and_then(|ic| icon_data_url(ic, &tmp, i)),
             bundle_id: m.bundle_id,
+            members: Vec::new(),
+            uninstaller: None,
+            agent: m.agent,
+            bg_only: m.bg_only,
+            component: false,
         });
         on_progress(i + 1, total);
     }
     let _ = std::fs::remove_dir_all(&tmp);
+    for suite in &suites {
+        let (members, rest): (Vec<AppInfo>, Vec<AppInfo>) =
+            apps.into_iter().partition(|a| suite.members.iter().any(|m| m.to_string_lossy() == a.path));
+        apps = rest;
+        let bytes = crate::fsutil::dir_size(&suite.folder, &bl).bytes;
+        if let Some(merged) = merge_suite(suite, members, bytes, can_move(&suite.folder)) {
+            apps.push(merged);
+        }
+    }
+    mark_components(&mut apps, &containers);
     apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     apps
+}
+
+/// 단독 삭제하면 안 되는 구성 요소 표시
+/// 언인스톨러 있는 묶음은 제외. 화면 없는 백그라운드 앱이거나,
+/// 폴더 안에 든 Dock 없는 앱인데 같은 회사(팀 ID 또는 번들 ID 앞부분)의 일반 앱이 따로 설치돼 있으면 구성 요소
+pub fn mark_components(apps: &mut [AppInfo], containers: &[PathBuf]) {
+    let vendor = |id: &str| {
+        let mut it = id.split('.');
+        match (it.next(), it.next(), it.next()) {
+            (Some(a), Some(b), Some(_)) if !a.is_empty() && !b.is_empty() => Some(format!("{a}.{b}").to_lowercase()),
+            _ => None,
+        }
+    };
+    let mut owners: Vec<(String, String)> = Vec::new();
+    for a in apps.iter().filter(|a| !a.agent && a.members.is_empty()) {
+        if let Some(t) = &a.team_id {
+            owners.push((format!("team:{t}"), a.path.clone()));
+        }
+        if let Some(v) = vendor(&a.bundle_id) {
+            owners.push((format!("id:{v}"), a.path.clone()));
+        }
+    }
+    for a in apps.iter_mut() {
+        if a.uninstaller.is_some() {
+            continue;
+        }
+        let nested = !a.members.is_empty() || Path::new(&a.path).parent().map(|p| !containers.iter().any(|c| c == p)).unwrap_or(false);
+        let mut keys: Vec<String> = a.team_id.iter().map(|t| format!("team:{t}")).collect();
+        keys.extend(bundle_ids(a).iter().filter_map(|id| vendor(id)).map(|v| format!("id:{v}")));
+        let owned = owners.iter().any(|(k, op)| *op != a.path && keys.contains(k));
+        a.component = a.bg_only || (nested && a.agent && owned);
+    }
 }
 
 /// 같은 팀 ID 를 쓰는 다른 앱이 있는지
@@ -379,15 +576,23 @@ pub struct UninstallResult {
 /// 실행 중이면 종료 요청 후 최대 5초 대기. 그래도 실행 중이면 still_running
 pub fn uninstall(app: &AppInfo, files: &[RelatedFile], app_data_dir: &Path) -> UninstallResult {
     let mut r = UninstallResult::default();
-    if crate::safety::running_bundle_ids().contains(&app.bundle_id) {
-        let _ = crate::details::quit_app(&app.bundle_id);
+    let ids = bundle_ids(app);
+    let any_running = || {
+        let running = crate::safety::running_bundle_ids();
+        ids.iter().any(|id| running.contains(id))
+    };
+    if any_running() {
+        let running = crate::safety::running_bundle_ids();
+        for id in ids.iter().filter(|id| running.contains(*id)) {
+            let _ = crate::details::quit_app(id);
+        }
         for _ in 0..10 {
             std::thread::sleep(std::time::Duration::from_millis(500));
-            if !crate::safety::running_bundle_ids().contains(&app.bundle_id) {
+            if !any_running() {
                 break;
             }
         }
-        if crate::safety::running_bundle_ids().contains(&app.bundle_id) {
+        if any_running() {
             r.still_running = true;
             return r;
         }
@@ -616,5 +821,129 @@ mod tests {
         assert!(validate_uninstall(&apps, &related, "/Applications/Foo.app", &["/Users/t/Library/Caches/com.foo".into()]).is_ok());
         assert!(validate_uninstall(&apps, &related, "/Applications/Bar.app", &[]).is_err());
         assert!(validate_uninstall(&apps, &related, "/Applications/Foo.app", &["/Users/t/Documents".into()]).is_err());
+    }
+
+    fn pb(v: &[&str]) -> Vec<PathBuf> {
+        v.iter().map(PathBuf::from).collect()
+    }
+
+    #[test]
+    fn nested_and_multi_app_folders_become_suites() {
+        let containers = pb(&["/Applications", "/Applications/Utilities"]);
+        let paths = pb(&[
+            "/Applications/Chrome.app",
+            "/Applications/Telegram.localized/Telegram.app",
+            "/Applications/AhnLab/ASTx/Uninstaller.app",
+            "/Applications/AhnLab/ASTx/astxAgent.app",
+            "/Applications/AhnLab/ASTx/system/AhnReport.app",
+            "/Applications/Delfino/delfino.app",
+            "/Applications/Delfino/Uninstaller.app",
+            "/Applications/TouchEn nxKey/TKUninstall.app",
+            "/Applications/Utilities/Adobe Sync/CoreSync/Core Sync.app",
+            "/Applications/Utilities/Adobe Creative Cloud Experience/CCXProcess.app",
+        ]);
+        let (single, suites) = group_apps(&containers, paths);
+        assert_eq!(
+            single,
+            pb(&[
+                "/Applications/Chrome.app",
+                "/Applications/Telegram.localized/Telegram.app",
+                "/Applications/Utilities/Adobe Creative Cloud Experience/CCXProcess.app",
+            ])
+        );
+        let names: Vec<(&str, &str, usize)> =
+            suites.iter().map(|s| (s.name.as_str(), s.folder.to_str().unwrap(), s.members.len())).collect();
+        assert_eq!(
+            names,
+            vec![
+                ("ASTx", "/Applications/AhnLab", 3),
+                ("Delfino", "/Applications/Delfino", 2),
+                ("TouchEn nxKey", "/Applications/TouchEn nxKey", 1),
+                ("Adobe Sync", "/Applications/Utilities/Adobe Sync", 1),
+            ]
+        );
+    }
+
+    fn info(path: &str, id: &str, bytes: u64, last: Option<i64>, running: bool) -> AppInfo {
+        AppInfo {
+            path: path.into(),
+            name: Path::new(path).file_stem().unwrap().to_string_lossy().into_owned(),
+            alt_names: vec![],
+            bundle_id: id.into(),
+            version: Some("1".into()),
+            bytes,
+            last_used: last,
+            app_store: false,
+            vendor: Some("AhnLab".into()),
+            team_id: None,
+            sign: SignState::Signed,
+            needs_admin: false,
+            running,
+            icon: None,
+            members: vec![],
+            uninstaller: None,
+            agent: false,
+            bg_only: false,
+            component: false,
+        }
+    }
+
+    #[test]
+    fn helpers_of_other_products_are_components() {
+        let containers = pb(&["/Applications", "/Applications/Utilities", "/Users/u/Applications"]);
+        let team = |mut a: AppInfo, t: &str, agent: bool| {
+            a.team_id = Some(t.into());
+            a.agent = agent;
+            a
+        };
+        let mut sync = team(info("/Applications/Utilities/Adobe Sync", "sync", 1, None, false), "ADOBE", true);
+        sync.members = vec![SuiteMember { name: "Core Sync".into(), path: "x".into(), bundle_id: "com.adobe.accmac".into() }];
+        let mut url = info("/Users/u/Applications/Claude Code URL Handler.app", "url", 1, None, false);
+        url.agent = true;
+        url.bg_only = true;
+        let mut astx = team(info("/Applications/AhnLab", "astx", 1, None, false), "AHN", true);
+        astx.members = sync.members.clone();
+        astx.uninstaller = Some("u".into());
+        let mut apps = vec![
+            info("/Applications/Adobe Photoshop 2023/Adobe Photoshop 2023.app", "com.adobe.Photoshop", 1, None, false),
+            sync,
+            team(info("/Applications/CAI/cai-helper.app", "com.adobe.cai.helper", 1, None, false), "ADOBE", true),
+            url,
+            team(info("/Applications/Rectangle.app", "rect", 1, None, false), "RECT", true),
+            team(info("/Applications/Microsoft Remote Desktop.app", "rdc", 1, None, false), "MS", true),
+            team(info("/Applications/Visual Studio Code.app", "code", 1, None, false), "MS", false),
+            team(info("/Applications/UniSignCRSV3/UniCRSLocalServer.app", "crs", 1, None, false), "CROSS", true),
+            astx,
+        ];
+        mark_components(&mut apps, &containers);
+        let hidden: Vec<&str> = apps.iter().filter(|a| a.component).map(|a| a.bundle_id.as_str()).collect();
+        assert_eq!(hidden, vec!["sync", "com.adobe.cai.helper", "url"]);
+    }
+
+    #[test]
+    fn merge_picks_main_app_and_uninstaller() {
+        let suite = Suite {
+            folder: "/Applications/AhnLab".into(),
+            name: "ASTx".into(),
+            members: pb(&["/Applications/AhnLab/ASTx/Uninstaller.app", "/Applications/AhnLab/ASTx/astxAgent.app", "/Applications/AhnLab/ASTx/system/AhnReport.app"]),
+        };
+        let m = merge_suite(
+            &suite,
+            vec![
+                info("/Applications/AhnLab/ASTx/Uninstaller.app", "u", 9, None, false),
+                info("/Applications/AhnLab/ASTx/astxAgent.app", "agent", 5, Some(100), true),
+                info("/Applications/AhnLab/ASTx/system/AhnReport.app", "report", 1, Some(200), false),
+            ],
+            50,
+            false,
+        )
+        .unwrap();
+        assert_eq!(m.path, "/Applications/AhnLab");
+        assert_eq!(m.bundle_id, "agent");
+        assert_eq!(m.bytes, 50);
+        assert_eq!(m.last_used, Some(200));
+        assert!(m.running && m.needs_admin);
+        assert_eq!(m.uninstaller.as_deref(), Some("/Applications/AhnLab/ASTx/Uninstaller.app"));
+        assert_eq!(bundle_ids(&m), vec!["u", "agent", "report"]);
     }
 }

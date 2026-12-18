@@ -6,7 +6,7 @@ const NOW = 1_800_000_000;
 const DAY = 86_400;
 const app = (name: string, o: Partial<AppInfo> = {}): AppInfo => ({
   path: `/Applications/${name}.app`, name, alt_names: [name], bundle_id: `com.x.${name}`, version: "1", bytes: 100,
-  last_used: NOW - DAY, app_store: false, vendor: null, team_id: null, sign: "signed", needs_admin: false, running: false, icon: null, ...o,
+  last_used: NOW - DAY, app_store: false, vendor: null, team_id: null, sign: "signed", needs_admin: false, running: false, icon: null, members: [], uninstaller: null, ...o,
 });
 
 const apps = [

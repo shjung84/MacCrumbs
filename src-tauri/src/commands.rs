@@ -326,7 +326,7 @@ pub fn apps_list(app: AppHandle, refresh: bool) -> AppsList {
     }
     let (done, total) = *st.progress.lock().unwrap();
     AppsList {
-        apps: st.apps.lock().unwrap().clone().unwrap_or_default(),
+        apps: st.apps.lock().unwrap().clone().unwrap_or_default().into_iter().filter(|a| !a.component).collect(),
         computing: st.computing.load(Ordering::SeqCst),
         done,
         total,
@@ -345,7 +345,15 @@ pub async fn app_related(app: AppHandle, path: String) -> Result<Vec<crate::apps
     };
     let files = tauri::async_runtime::spawn_blocking(move || {
         let names: Vec<&str> = info.alt_names.iter().map(String::as_str).collect();
-        crate::apps::related_files(&home_dir(), &info.bundle_id, &names, info.team_id.as_deref(), shared)
+        let mut out: Vec<crate::apps::RelatedFile> = Vec::new();
+        for id in crate::apps::bundle_ids(&info) {
+            for f in crate::apps::related_files(&home_dir(), &id, &names, info.team_id.as_deref(), shared) {
+                if !out.iter().any(|o| o.path == f.path) {
+                    out.push(f);
+                }
+            }
+        }
+        out
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -381,6 +389,18 @@ pub async fn uninstall_app(app: AppHandle, path: String, files: Vec<String>) -> 
         st.related.lock().unwrap().remove(&path);
     }
     Ok(r)
+}
+
+/// 묶음 앱의 언인스톨러 실행. 목록에 있는 묶음의 언인스톨러만 허용
+#[tauri::command]
+pub fn run_uninstaller(app: AppHandle, path: String) -> Result<(), String> {
+    let uninstaller = {
+        let st = app.state::<AppsState>();
+        let g = st.apps.lock().unwrap();
+        let list = g.as_ref().ok_or("앱 목록이 아직 없음")?;
+        list.iter().find(|a| a.path == path).and_then(|a| a.uninstaller.clone()).ok_or("언인스톨러 없음")?
+    };
+    app.opener().open_path(uninstaller, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// 권한 부족으로 실패한 앱을 Finder 로 휴지통 이동 (관리자 암호 창)

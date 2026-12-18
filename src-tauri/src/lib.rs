@@ -40,6 +40,7 @@ pub fn run() {
             open_history_folder,
             open_full_disk_access_settings,
             relaunch_app,
+            run_uninstaller,
             tray_summary,
             system_stats,
             show_main_window,
