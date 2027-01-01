@@ -1,6 +1,6 @@
 [package]
 name = "maccrumbs"
-version = "0.8.0"
+version = "0.8.1"
 description = "macOS junk cleaner"
 authors = ["shjung84"]
 license = "MIT"
