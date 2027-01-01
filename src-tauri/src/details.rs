@@ -243,6 +243,10 @@ pub fn parse_charge_watts(text: &str) -> Option<f32> {
     (mw > 0).then(|| mw as f32 / 1000.0)
 }
 
+pub fn read_charge_watts() -> Option<f32> {
+    run("ioreg", &["-rn", "AppleSmartBattery"]).and_then(|s| parse_charge_watts(&s))
+}
+
 #[derive(Serialize, Debug, Clone)]
 pub struct BatteryDetail {
     pub status: Option<crate::types::Battery>,
@@ -250,10 +254,17 @@ pub struct BatteryDetail {
     pub charge_watts: Option<f32>,
 }
 
+const BATTERY_SENSOR: &str = "gas gauge battery";
+
 pub fn battery_detail() -> BatteryDetail {
     let status = run("pmset", &["-g", "batt"]).and_then(|s| crate::stats::parse_pmset(&s));
     let ioreg = run("ioreg", &["-rn", "AppleSmartBattery"]).unwrap_or_default();
-    BatteryDetail { status, health: parse_ioreg_battery(&ioreg), charge_watts: parse_charge_watts(&ioreg) }
+    let mut health = parse_ioreg_battery(&ioreg);
+    // ioreg 에 Temperature 가 없는 Mac 은 배터리 센서로 대체
+    if let Some(h) = health.as_mut().filter(|h| h.temperature_c.is_none()) {
+        h.temperature_c = pick_temp(&read_temps(), BATTERY_SENSOR);
+    }
+    BatteryDetail { status, health, charge_watts: parse_charge_watts(&ioreg) }
 }
 
 // ---- 온도
@@ -645,6 +656,12 @@ Pages occupied by compressor:                 538463.
     }
 
     #[test]
+    fn battery_temperature_missing_in_ioreg_is_none() {
+        let b = parse_ioreg_battery(&IOREG.replace("\"Temperature\" = 3054", "")).unwrap();
+        assert_eq!(b.temperature_c, None);
+    }
+
+    #[test]
     fn parses_charge_watts_only_while_charging() {
         let telemetry = r#""PowerTelemetryData" = {"SystemPowerInAccumulatorCount"=37073,"SystemPowerIn"=18837,"BatteryPower"=7691}"#;
         let charging = format!("\"IsCharging\" = Yes\n{telemetry}");
@@ -679,6 +696,7 @@ Pages occupied by compressor:                 538463.
         assert_eq!(pick_temp(&t, "PMU tdie"), Some(52.3));
         assert_eq!(pick_temp(&t, "NAND"), Some(40.0));
         assert_eq!(pick_temp(&t, "GPU"), None);
+        assert_eq!(pick_temp(&[("gas gauge battery".to_string(), 34.0)], BATTERY_SENSOR), Some(34.0));
     }
 
     #[test]

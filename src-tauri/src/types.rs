@@ -93,6 +93,7 @@ pub struct SystemStats {
     pub net_up_bps: u64,
     pub net_down_bps: u64,
     pub cpu_temp: Option<f32>,
+    pub charge_watts: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

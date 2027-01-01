@@ -1,8 +1,9 @@
 import { formatMinutes } from "../../lib/chart";
+import { chargingLabel } from "../../lib/format";
 import type { BatteryDetail } from "../../lib/types";
 import { Ring } from "./Ring";
 
-const STATE: Record<string, string> = { charging: "충전 중", discharging: "방전 중", charged: "충전 완료", unknown: "상태 확인 불가" };
+const STATE: Record<string, string> = { discharging: "방전 중", charged: "충전 완료", unknown: "상태 확인 불가" };
 
 export function BatteryPanel({ data }: { data: BatteryDetail }) {
   const s = data.status;
@@ -22,7 +23,7 @@ export function BatteryPanel({ data }: { data: BatteryDetail }) {
         ? `완전 충전까지 ${formatMinutes(s.remaining_min)} 남음`
         : `완전 방전까지 ${formatMinutes(s.remaining_min)} 남음`
       : "남은 시간 계산 중";
-  const watts = s?.state === "charging" && data.charge_watts != null ? ` · ${data.charge_watts.toFixed(1)}W` : "";
+  const title = s?.state === "charging" ? chargingLabel(data.charge_watts) : STATE[s?.state ?? "unknown"];
   return (
     <div className="dpanel">
       <h3>배터리</h3>
@@ -31,7 +32,7 @@ export function BatteryPanel({ data }: { data: BatteryDetail }) {
           <div className="ring-value big">{pct}<small>%</small></div>
         </Ring>
         <div className="dside">
-          <div className="dside-title">{STATE[s?.state ?? "unknown"]}{watts}</div>
+          <div className="dside-title">{title}</div>
           <div className="dside-sub">{remain}</div>
           {h && (
             <>
@@ -49,7 +50,7 @@ export function BatteryPanel({ data }: { data: BatteryDetail }) {
           </div>
           <div className="dcard">
             <div className="dcard-head"><span>온도</span><strong>{h.temperature_c == null ? "—" : `${Math.round(h.temperature_c)}°C`}</strong></div>
-            <p>{h.temperature_c != null && h.temperature_c >= 40 ? "평소보다 뜨거움" : "정상 작동 범위"}</p>
+            <p>{h.temperature_c == null ? "온도 정보 없음" : h.temperature_c >= 40 ? "평소보다 뜨거움" : "정상 작동 범위"}</p>
           </div>
         </div>
       )}

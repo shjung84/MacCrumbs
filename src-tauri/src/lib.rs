@@ -56,6 +56,7 @@ pub fn run() {
             quit_app_bundle,
             running_among,
             tray_set_expanded,
+            tray_set_height,
             apps_list,
             app_related,
             uninstall_app,

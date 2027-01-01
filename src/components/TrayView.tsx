@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { formatBytes } from "../lib/format";
+import { chargingLabel, formatBytes } from "../lib/format";
 import { formatRate, recommend, type Recommendation } from "../lib/recommend";
+import { trayHeight } from "../lib/trayHeight";
 import type { SystemStats, TraySummary } from "../lib/types";
 import { Icon, type IconName } from "./icons";
 import { DetailPane, type DetailKind } from "./tray/DetailPane";
@@ -9,8 +10,8 @@ import { DetailPane, type DetailKind } from "./tray/DetailPane";
 const STALE_MS = 30 * 60 * 1000;
 const STATS_INTERVAL_MS = 3000;
 
-const batteryLabel = (b: NonNullable<SystemStats["battery"]>) => {
-  if (b.state === "charging") return "충전 중";
+const batteryLabel = (b: NonNullable<SystemStats["battery"]>, watts: number | null) => {
+  if (b.state === "charging") return chargingLabel(watts);
   if (b.state === "charged") return "충전 완료";
   if (b.remaining_min !== null) return `${Math.floor(b.remaining_min / 60)}시간 ${b.remaining_min % 60}분 남음`;
   return "방전 중";
@@ -65,6 +66,42 @@ export function TrayView() {
     };
   }, [refreshSummary, refreshStats]);
 
+  const shellRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLElement>(null);
+
+  // 내용 높이에 맞춰 창 높이 조정
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    const body = bodyRef.current;
+    const foot = footRef.current;
+    if (!shell || !body || !foot || typeof ResizeObserver === "undefined") return;
+    let last = "";
+    const fit = () => {
+      const gap = parseFloat(getComputedStyle(body).rowGap) || 0;
+      const summaryH = Math.ceil(body.offsetTop + body.offsetHeight + gap + foot.offsetHeight);
+      const panel = shell.querySelector<HTMLElement>(".dpanel");
+      const height = trayHeight(summaryH, panel ? panel.offsetHeight : null);
+      const key = `${height}/${summaryH}`;
+      if (key === last) return;
+      last = key;
+      api.traySetHeight(height, summaryH).catch(() => {});
+    };
+    const sizes = new ResizeObserver(fit);
+    const watch = () => {
+      sizes.disconnect();
+      [body, foot, shell.querySelector(".dpanel")].forEach((el) => el && sizes.observe(el));
+    };
+    // 상세 패널은 종류·로딩 상태에 따라 요소가 교체됨
+    const swaps = new MutationObserver(watch);
+    swaps.observe(shell, { childList: true, subtree: true });
+    watch();
+    return () => {
+      sizes.disconnect();
+      swaps.disconnect();
+    };
+  }, []);
+
   const recs: Recommendation[] = summary
     ? recommend({ trash_bytes: summary.trash_bytes, a_bytes: summary.a_bytes, permission_denied: summary.permission_denied })
     : [];
@@ -88,9 +125,10 @@ export function TrayView() {
   const memPct = stats && stats.mem_total > 0 ? Math.round((stats.mem_used / stats.mem_total) * 100) : 0;
 
   return (
-    <div className="tray-shell">
+    <div className="tray-shell" ref={shellRef}>
       {detail && <DetailPane kind={detail} />}
     <div className="tray">
+      <div className="tray-body" ref={bodyRef}>
       <section>
         <h2>권장사항</h2>
         {summary === null ? (
@@ -125,14 +163,15 @@ export function TrayView() {
           </div>
           {stats?.battery && (
             <Tile kind="battery" icon="battery" label="배터리" active={detail} onSelect={selectDetail}
-              value={`${stats.battery.percent}%`} sub={batteryLabel(stats.battery)} />
+              value={`${stats.battery.percent}%`} sub={batteryLabel(stats.battery, stats.charge_watts)} />
           )}
           <Tile kind="network" icon="wifi" label="네트워크" active={detail} onSelect={selectDetail}
             value={`↑ ${stats ? formatRate(stats.net_up_bps) : "—"}`} sub={`↓ ${stats ? formatRate(stats.net_down_bps) : "—"}`} />
         </div>
       </section>
+      </div>
 
-      <footer className="tray-foot">
+      <footer className="tray-foot" ref={footRef}>
         <div className="tray-cleanable">
           {summary?.scanning
             ? "스캔 중…"

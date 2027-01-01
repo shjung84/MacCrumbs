@@ -64,6 +64,12 @@ test("battery panel shows incoming watts only while charging", () => {
   expect(screen.getByText("방전 중")).toBeInTheDocument();
 });
 
+test("battery panel does not call a missing temperature normal", () => {
+  render(<BatteryPanel data={{ status: null, health: { cycle_count: 1, design_cycles: 1000, health_pct: 100, temperature_c: null }, charge_watts: null }} />);
+  expect(screen.getByText("온도 정보 없음")).toBeInTheDocument();
+  expect(screen.queryByText("정상 작동 범위")).not.toBeInTheDocument();
+});
+
 test("battery panel on desktop says no battery", () => {
   render(<BatteryPanel data={{ status: null, health: null, charge_watts: null }} />);
   expect(screen.getByText("이 Mac 에는 배터리가 없음")).toBeInTheDocument();

@@ -39,6 +39,7 @@ export const api = {
   quitAppBundle: (bundleId: string) => invoke<void>("quit_app_bundle", { bundleId }),
   runningAmong: (bundles: string[]) => invoke<RunningApp[]>("running_among", { bundles }),
   traySetExpanded: (expanded: boolean) => invoke<void>("tray_set_expanded", { expanded }),
+  traySetHeight: (height: number, collapsed: number) => invoke<void>("tray_set_height", { height, collapsed }),
   traySummary: () => invoke<TraySummary>("tray_summary"),
   systemStats: () => invoke<SystemStats>("system_stats"),
   showMainWindow: () => invoke<void>("show_main_window"),

@@ -1,4 +1,4 @@
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use tauri::image::Image;
@@ -22,6 +22,35 @@ pub fn popover_position(screen_x: f64, screen_y: f64, screen_w: f64, menubar_h: 
 
 pub const COLLAPSED_W: f64 = 360.0;
 pub const EXPANDED_W: f64 = 800.0;
+const MIN_H: f64 = 200.0;
+const MAX_H: f64 = 800.0;
+
+/// 상세를 접었을 때의 높이. 화면이 내용 높이를 재서 알려줌
+static COLLAPSED_H: AtomicU32 = AtomicU32::new(560);
+
+fn collapsed_size() -> tauri::LogicalSize<f64> {
+    tauri::LogicalSize::new(COLLAPSED_W, COLLAPSED_H.load(Ordering::Relaxed) as f64)
+}
+
+pub fn clamp_height(h: f64) -> f64 {
+    if h.is_finite() { h.ceil().clamp(MIN_H, MAX_H) } else { MAX_H }
+}
+
+/// 팝오버 높이 변경. 폭과 위쪽 위치는 그대로
+pub fn set_height(app: &AppHandle, height: f64, collapsed: f64) {
+    COLLAPSED_H.store(clamp_height(collapsed) as u32, Ordering::Relaxed);
+    let Some(win) = app.get_webview_window(TRAY_WINDOW) else { return };
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) else { return };
+    let size = size.to_logical::<f64>(scale);
+    let new_h = clamp_height(height);
+    if (size.height - new_h).abs() < 1.0 {
+        return;
+    }
+    let _ = win.set_size(tauri::LogicalSize::new(size.width, new_h));
+    // macOS 는 창 아래쪽을 고정한 채 높이를 바꾸므로 위쪽 위치 복원
+    let _ = win.set_position(pos);
+}
 
 /// 오른쪽 끝을 고정한 채 폭을 바꿀 때의 새 x
 pub fn resized_x(cur_x: f64, cur_w: f64, new_w: f64) -> f64 {
@@ -64,7 +93,7 @@ fn toggle_popover(app: &AppHandle, rect: tauri::Rect) {
     let scale = win.scale_factor().unwrap_or(1.0);
     let icon = rect.position.to_logical::<f64>(scale);
     let menubar_h = rect.size.to_logical::<f64>(scale).height;
-    let _ = win.set_size(tauri::LogicalSize::new(COLLAPSED_W, 560.0));
+    let _ = win.set_size(collapsed_size());
     let width = COLLAPSED_W;
     // 아이콘이 있는 모니터 기준. 못 찾으면 아이콘 위치를 화면 오른쪽 끝으로 간주
     let (sx, sy, sw) = win
@@ -142,7 +171,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         w.on_window_event(move |e| {
             if let WindowEvent::Focused(false) = e {
                 let _ = wc.hide();
-                let _ = wc.set_size(tauri::LogicalSize::new(COLLAPSED_W, 560.0));
+                let _ = wc.set_size(collapsed_size());
             }
         });
     }
@@ -162,6 +191,14 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn height_is_rounded_up_and_bounded() {
+        assert_eq!(clamp_height(485.2), 486.0);
+        assert_eq!(clamp_height(0.0), MIN_H);
+        assert_eq!(clamp_height(5000.0), MAX_H);
+        assert_eq!(clamp_height(f64::NAN), MAX_H);
+    }
 
     #[test]
     fn resize_keeps_right_edge() {

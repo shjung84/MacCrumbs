@@ -283,6 +283,11 @@ pub fn tray_set_expanded(app: AppHandle, expanded: bool) {
     crate::tray::set_expanded(&app, expanded);
 }
 
+#[tauri::command]
+pub fn tray_set_height(app: AppHandle, height: f64, collapsed: f64) {
+    crate::tray::set_height(&app, height, collapsed);
+}
+
 #[derive(Default)]
 pub struct AppsState {
     pub apps: Mutex<Option<Vec<crate::apps::AppInfo>>>,

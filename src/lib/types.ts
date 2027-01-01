@@ -77,6 +77,7 @@ export interface SystemStats {
   net_up_bps: number;
   net_down_bps: number;
   cpu_temp: number | null;
+  charge_watts: number | null;
 }
 
 export interface TraySummary {

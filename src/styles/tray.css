@@ -7,6 +7,7 @@
   background: var(--bg);
   overflow: hidden;
 }
+.tray-body { display: flex; flex-direction: column; flex: none; gap: 14px; }
 .tray h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
 .tray-empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
 .tray-recs { display: flex; flex-direction: column; gap: 8px; }
@@ -37,6 +38,7 @@
 .tray-stat .sub { font-size: 11px; color: var(--muted); }
 .tray-stat .bar { height: 5px; margin-top: 4px; }
 .tray-foot {
+  flex: none;
   margin-top: auto;
   position: relative;
   display: flex;

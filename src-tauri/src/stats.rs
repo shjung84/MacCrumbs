@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use sysinfo::{Networks, System};
 
-use crate::details::{pick_temp, read_temps, NetHistory};
+use crate::details::{pick_temp, read_charge_watts, read_temps, NetHistory};
 use crate::disk::disk_usage;
 use crate::types::{Battery, SystemStats};
 
@@ -104,15 +104,18 @@ impl StatsState {
             *last = Some(cur);
             rate
         };
+        let battery = battery();
+        let charge_watts = battery.as_ref().filter(|b| b.state == "charging").and_then(|_| read_charge_watts());
         SystemStats {
             disk: disk_usage(home),
             mem_total,
             mem_used,
             cpu_load,
-            battery: battery(),
+            battery,
             net_up_bps,
             net_down_bps,
             cpu_temp: pick_temp(&read_temps(), "PMU tdie"),
+            charge_watts,
         }
     }
 

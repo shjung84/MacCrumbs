@@ -2,11 +2,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 const calls: string[] = [];
-vi.mock("../lib/api", () => {
-  const stats = {
+const { stats } = vi.hoisted(() => ({
+  stats: {
     disk: { total: 1000, free: 400 }, mem_total: 100, mem_used: 50, cpu_load: 20, cpu_temp: 58.4,
     battery: { percent: 72, state: "discharging", remaining_min: 100 }, net_up_bps: 10, net_down_bps: 20,
-  };
+    charge_watts: null as number | null,
+  },
+}));
+vi.mock("../lib/api", () => {
   const ok = <T,>(v: T) => () => Promise.resolve(v);
   return {
     api: {
@@ -34,6 +37,14 @@ beforeEach(() => { calls.length = 0; });
 test("cpu tile shows temperature", async () => {
   await act(async () => { render(<TrayView />); });
   expect(screen.getByText("58°C")).toBeInTheDocument();
+});
+
+test("battery tile shows incoming watts while charging", async () => {
+  const before = { ...stats };
+  Object.assign(stats, { battery: { percent: 8, state: "charging", remaining_min: null }, charge_watts: 18.055 });
+  await act(async () => { render(<TrayView />); });
+  Object.assign(stats, before);
+  expect(screen.getByText("충전 중 · 18.1W")).toBeInTheDocument();
 });
 
 test("clicking a tile expands window then shows detail; clicking again collapses", async () => {

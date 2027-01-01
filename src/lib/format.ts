@@ -11,3 +11,6 @@ export function formatBytes(n: number): string {
   }
   return `${v.toFixed(1)} ${UNITS[i]}`;
 }
+
+/** 충전 중 라벨. 와트 값이 없으면 상태만 */
+export const chargingLabel = (watts: number | null) => (watts == null ? "충전 중" : `충전 중 · ${watts.toFixed(1)}W`);
