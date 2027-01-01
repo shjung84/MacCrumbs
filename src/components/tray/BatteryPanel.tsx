@@ -22,6 +22,7 @@ export function BatteryPanel({ data }: { data: BatteryDetail }) {
         ? `완전 충전까지 ${formatMinutes(s.remaining_min)} 남음`
         : `완전 방전까지 ${formatMinutes(s.remaining_min)} 남음`
       : "남은 시간 계산 중";
+  const watts = s?.state === "charging" && data.charge_watts != null ? ` · ${data.charge_watts.toFixed(1)}W` : "";
   return (
     <div className="dpanel">
       <h3>배터리</h3>
@@ -30,7 +31,7 @@ export function BatteryPanel({ data }: { data: BatteryDetail }) {
           <div className="ring-value big">{pct}<small>%</small></div>
         </Ring>
         <div className="dside">
-          <div className="dside-title">{STATE[s?.state ?? "unknown"]}</div>
+          <div className="dside-title">{STATE[s?.state ?? "unknown"]}{watts}</div>
           <div className="dside-sub">{remain}</div>
           {h && (
             <>

@@ -232,16 +232,28 @@ pub fn parse_ioreg_battery(text: &str) -> Option<BatteryHealth> {
     Some(BatteryHealth { cycle_count, design_cycles, health_pct, temperature_c })
 }
 
+/// 충전기에서 실제로 들어오는 전력(W). 충전 중이 아니거나 값이 없으면 None
+pub fn parse_charge_watts(text: &str) -> Option<f32> {
+    if !text.contains("\"IsCharging\" = Yes") {
+        return None;
+    }
+    let rest = text.split("\"SystemPowerIn\"=").nth(1)?;
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let mw: u32 = digits.parse().ok()?;
+    (mw > 0).then(|| mw as f32 / 1000.0)
+}
+
 #[derive(Serialize, Debug, Clone)]
 pub struct BatteryDetail {
     pub status: Option<crate::types::Battery>,
     pub health: Option<BatteryHealth>,
+    pub charge_watts: Option<f32>,
 }
 
 pub fn battery_detail() -> BatteryDetail {
     let status = run("pmset", &["-g", "batt"]).and_then(|s| crate::stats::parse_pmset(&s));
-    let health = run("ioreg", &["-rn", "AppleSmartBattery"]).and_then(|s| parse_ioreg_battery(&s));
-    BatteryDetail { status, health }
+    let ioreg = run("ioreg", &["-rn", "AppleSmartBattery"]).unwrap_or_default();
+    BatteryDetail { status, health: parse_ioreg_battery(&ioreg), charge_watts: parse_charge_watts(&ioreg) }
 }
 
 // ---- 온도
@@ -630,6 +642,16 @@ Pages occupied by compressor:                 538463.
         assert_eq!(b.design_cycles, 1000);
         assert_eq!(b.health_pct, 96);
         assert!((b.temperature_c.unwrap() - 30.54).abs() < 0.01);
+    }
+
+    #[test]
+    fn parses_charge_watts_only_while_charging() {
+        let telemetry = r#""PowerTelemetryData" = {"SystemPowerInAccumulatorCount"=37073,"SystemPowerIn"=18837,"BatteryPower"=7691}"#;
+        let charging = format!("\"IsCharging\" = Yes\n{telemetry}");
+        assert!((parse_charge_watts(&charging).unwrap() - 18.837).abs() < 0.001);
+        assert_eq!(parse_charge_watts(&format!("\"IsCharging\" = No\n{telemetry}")), None);
+        assert_eq!(parse_charge_watts("\"IsCharging\" = Yes\n\"SystemPowerIn\"=0,"), None);
+        assert_eq!(parse_charge_watts("\"IsCharging\" = Yes"), None);
     }
 
     #[test]

@@ -43,6 +43,7 @@ test("battery panel shows cycles, health and temperature", () => {
   const b: BatteryDetail = {
     status: { percent: 72, state: "discharging", remaining_min: 276 },
     health: { cycle_count: 46, design_cycles: 1000, health_pct: 96, temperature_c: 30.4 },
+    charge_watts: null,
   };
   render(<BatteryPanel data={b} />);
   expect(screen.getByText("72")).toBeInTheDocument();
@@ -53,8 +54,18 @@ test("battery panel shows cycles, health and temperature", () => {
   expect(screen.getByText("30°C")).toBeInTheDocument();
 });
 
+test("battery panel shows incoming watts only while charging", () => {
+  const b: BatteryDetail = { status: { percent: 12, state: "charging", remaining_min: null }, health: null, charge_watts: 18.837 };
+  const { rerender } = render(<BatteryPanel data={b} />);
+  expect(screen.getByText("충전 중 · 18.8W")).toBeInTheDocument();
+  rerender(<BatteryPanel data={{ ...b, charge_watts: null }} />);
+  expect(screen.getByText("충전 중")).toBeInTheDocument();
+  rerender(<BatteryPanel data={{ ...b, status: { percent: 12, state: "discharging", remaining_min: null } }} />);
+  expect(screen.getByText("방전 중")).toBeInTheDocument();
+});
+
 test("battery panel on desktop says no battery", () => {
-  render(<BatteryPanel data={{ status: null, health: null }} />);
+  render(<BatteryPanel data={{ status: null, health: null, charge_watts: null }} />);
   expect(screen.getByText("이 Mac 에는 배터리가 없음")).toBeInTheDocument();
 });
 

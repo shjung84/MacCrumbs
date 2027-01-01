@@ -107,6 +107,7 @@ export interface MemoryDetail {
 export interface BatteryDetail {
   status: Battery | null;
   health: { cycle_count: number; design_cycles: number; health_pct: number; temperature_c: number | null } | null;
+  charge_watts: number | null;
 }
 
 export interface DiskBreakdown {
